@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { Button } from '../../components/ui/Button';
@@ -6,6 +6,8 @@ import { Input } from '../../components/ui/Input';
 import { Building2, Shield, User, Utensils, Sparkles, Wrench, Eye, EyeOff, Mail, LockKeyhole } from 'lucide-react';
 import { NestnnLogo } from '../../components/ui/NestnnLogo';
 import { Modal } from '../../components/ui/Modal';
+import { RegisterForm } from './Register';
+import './loginResponsive.css';
 
 export const Login = () => {
   const { login } = useAuth();
@@ -15,14 +17,22 @@ export const Login = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showDemoWorkspaces, setShowDemoWorkspaces] = useState(false);
+  const [showRegister, setShowRegister] = useState(Boolean(location.state?.openRegister));
   const registrationMessage = location.state?.registrationMessage;
+
+  useEffect(() => {
+    if (!location.state?.openRegister) return;
+    setShowRegister(true);
+    navigate('/login', {
+      replace: true,
+      state: { ...location.state, openRegister: undefined }
+    });
+  }, [location.state, navigate]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setError('');
     setLoading(true);
 
     try {
@@ -42,8 +52,8 @@ export const Login = () => {
               : !hasActiveSubscription ? '/subscription'
                 : data.data.homePath || '/dashboard';
       navigate(target);
-    } catch (err) {
-      setError(err.response?.data?.message || err.message || 'Login failed.');
+    } catch {
+      // API error toast is shown by the shared axios/toast handler
     } finally {
       setLoading(false);
     }
@@ -67,11 +77,11 @@ export const Login = () => {
   ];
 
   return (
-    <main className="min-h-[100dvh] bg-[#fbf8f3] lg:h-screen lg:overflow-hidden lg:bg-[#d8cec1] lg:p-3 xl:p-5">
-      <section className="mx-auto min-h-[100dvh] max-w-[1500px] bg-[#fbf8f3] lg:h-full lg:min-h-0 lg:overflow-hidden lg:rounded-[28px] lg:bg-[#f7f4ef] lg:shadow-[0_24px_80px_rgba(41,24,16,0.28)]">
-        <div className="grid min-h-[100dvh] lg:h-full lg:min-h-0 lg:grid-cols-[58%_42%]">
+    <main className="login-portal h-[100dvh] max-h-[100dvh] min-w-0 max-w-[100vw] bg-[#fbf8f3] lg:bg-[#d8cec1] lg:p-3 xl:p-5">
+      <section className="mx-auto h-full min-h-0 min-w-0 max-w-[1500px] bg-[#fbf8f3] lg:rounded-[28px] lg:bg-[#f7f4ef] lg:shadow-[0_24px_80px_rgba(41,24,16,0.28)]">
+        <div className="grid h-full min-h-0 lg:grid-cols-[58%_42%]">
           <div
-            className="relative hidden overflow-hidden bg-cover bg-center lg:block"
+            className="login-brand-panel relative hidden overflow-hidden bg-cover bg-center lg:block"
             style={{ backgroundImage: "url('/login-landscape.jpg')" }}
           >
             <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(26,25,22,0.42),rgba(26,25,22,0.04)_62%,rgba(26,25,22,0.18))]" />
@@ -96,16 +106,13 @@ export const Login = () => {
             </div>
           </div>
 
-          <div className="relative flex min-h-0 items-start justify-center px-5 py-5 sm:px-10 sm:py-8 lg:items-center lg:px-10 lg:py-6 xl:px-16">
-            <div className="login-card relative w-full min-w-0 max-w-[540px] px-0 py-0 lg:max-h-full lg:max-w-[430px] lg:overflow-y-auto">
-              <div className="login-brand mb-4 flex justify-center lg:mb-6 lg:justify-start">
-                <NestnnLogo
-                  size="lg"
-                  className="!h-28 !w-52 sm:!h-32 sm:!w-60 lg:!h-20 lg:!w-[120px]"
-                />
+          <div className="login-form-column relative flex min-h-0 items-center justify-center">
+            <div className="login-card relative w-full min-w-0 px-0 py-0">
+              <div className="login-brand flex justify-center lg:justify-start">
+                <NestnnLogo size="lg" className="login-logo" />
               </div>
 
-              <div className="login-mobile-banner relative mb-6 h-[clamp(150px,30vw,230px)] overflow-hidden rounded-[24px] shadow-[0_12px_30px_rgba(65,40,25,0.18)] lg:hidden">
+              <div className="login-mobile-banner relative overflow-hidden shadow-[0_12px_30px_rgba(65,40,25,0.18)] lg:hidden">
                 <img
                   src="/login-landscape.jpg"
                   alt=""
@@ -113,36 +120,30 @@ export const Login = () => {
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#28180f]/90 via-[#28180f]/10 to-transparent" />
                 <div className="absolute bottom-4 left-5 right-5 sm:bottom-6 sm:left-8">
-                  <p className="mb-1.5 text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#f4bd63] sm:text-xs">
+                  <p className="login-banner-eyebrow mb-1.5 font-extrabold uppercase tracking-[0.2em] text-[#f4bd63]">
                     Welcome to hospitality
                   </p>
-                  <p className="font-serif text-2xl italic leading-tight text-white sm:text-3xl">
+                  <p className="login-banner-title font-serif italic leading-tight text-white">
                     Every stay, exceptional.
                   </p>
                 </div>
               </div>
 
-              <div className="login-heading mb-5 lg:mb-6">
-                <p className="login-eyebrow mb-1 text-[10px] font-bold uppercase tracking-[0.22em] text-[#b17c35] lg:mb-2">Secure workspace</p>
-                <h2 className="break-words text-[30px] font-black tracking-tight text-[#452718] sm:text-4xl lg:text-[38px]">Welcome back</h2>
-                <p className="mt-1 text-sm text-[#83796f] sm:text-base">Sign in to manage your hotel operations.</p>
+              <div className="login-heading">
+                <p className="login-eyebrow font-bold uppercase tracking-[0.22em] text-[#b17c35]">Secure workspace</p>
+                <h2 className="break-words font-black tracking-tight text-[#452718]">Welcome back</h2>
+                <p className="login-sub mt-1 text-[#83796f]">Sign in to manage your hotel operations.</p>
               </div>
 
-              {error && (
-                <div role="alert" className="mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-700">
-                  {error}
-                </div>
-              )}
-
               {registrationMessage && (
-                <div role="status" className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-800">
+                <div role="status" className="login-alert border border-emerald-200 bg-emerald-50 font-semibold text-emerald-800">
                   {registrationMessage}
                 </div>
               )}
 
-              <form className="login-form space-y-4 sm:space-y-5 lg:space-y-5" onSubmit={handleSubmit}>
+              <form className="login-form" onSubmit={handleSubmit}>
                 <div className="relative">
-                  <Mail className="pointer-events-none absolute bottom-3.5 left-4 z-10 hidden h-5 w-5 text-[#9b8a78] sm:block" />
+                  <Mail className="login-field-icon pointer-events-none absolute bottom-3.5 left-4 z-10 hidden text-[#9b8a78] sm:block" />
                   <Input
                     label="Work Email"
                     type="email"
@@ -150,12 +151,12 @@ export const Login = () => {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="name@hotel.com"
-                    className="h-12 rounded-xl border-[#e4d7c7] bg-white sm:pl-12"
+                    className="rounded-xl border-[#e4d7c7] bg-white sm:pl-12"
                   />
                 </div>
 
                 <div className="relative">
-                  <LockKeyhole className="pointer-events-none absolute bottom-3.5 left-4 z-10 hidden h-5 w-5 text-[#9b8a78] sm:block" />
+                  <LockKeyhole className="login-field-icon pointer-events-none absolute bottom-3.5 left-4 z-10 hidden text-[#9b8a78] sm:block" />
                   <Input
                     label="Password"
                     type={showPassword ? 'text' : 'password'}
@@ -163,7 +164,7 @@ export const Login = () => {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Enter your password"
-                    className="h-12 rounded-xl border-[#e4d7c7] bg-white pr-12 sm:pl-12"
+                    className="rounded-xl border-[#e4d7c7] bg-white pr-12 sm:pl-12"
                   />
                   <button
                     type="button"
@@ -171,21 +172,21 @@ export const Login = () => {
                     className="absolute bottom-3 right-3 rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
                   >
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    {showPassword ? <EyeOff className="login-field-icon" /> : <Eye className="login-field-icon" />}
                   </button>
                 </div>
 
-                <div className="flex items-center justify-between gap-2 text-xs sm:text-sm">
-                  <label className="flex items-center gap-2 text-[#83796f]">
-                    <input type="checkbox" className="h-4 w-4 rounded border-slate-300 accent-[#b17c35]" defaultChecked />
+                <div className="login-meta flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                  <label className="flex min-w-0 items-center gap-2 text-[#83796f]">
+                    <input type="checkbox" className="h-4 w-4 shrink-0 rounded border-slate-300 accent-[#b17c35]" defaultChecked />
                     Remember me
                   </label>
-                  <Link to="/forgot-password" className="font-bold text-[#9c6b2c] hover:text-[#704619]">
+                  <Link to="/forgot-password" className="shrink-0 font-bold text-[#9c6b2c] hover:text-[#704619]">
                     Forgot password?
                   </Link>
                 </div>
 
-                <Button type="submit" loading={loading} className="h-12 w-full rounded-xl bg-[#4b2818] text-base font-bold shadow-[0_8px_18px_rgba(75,40,24,0.16)] hover:bg-[#382015]" size="lg">
+                <Button type="submit" loading={loading} className="w-full rounded-xl bg-[#4b2818] font-bold shadow-[0_8px_18px_rgba(75,40,24,0.16)] hover:bg-[#382015]" size="lg">
                   Sign in
                 </Button>
               </form>
@@ -193,16 +194,20 @@ export const Login = () => {
               <button
                 type="button"
                 onClick={() => setShowDemoWorkspaces(true)}
-                className="login-demo-trigger mt-4 w-full border-t border-slate-200 pt-4 text-center text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400 transition-colors hover:text-[#9c6b2c]"
+                className="login-demo-trigger w-full border-t border-slate-200 text-center font-bold uppercase tracking-[0.18em] text-slate-400 transition-colors hover:text-[#9c6b2c]"
               >
                 Demo workspace
               </button>
 
-              <p className="login-register mt-4 text-center text-xs text-slate-500">
+              <p className="login-register text-center text-slate-500">
                 Creating a new property?{' '}
-                <Link to="/register" className="font-bold text-[#9c6b2c] hover:text-[#704619]">
+                <button
+                  type="button"
+                  onClick={() => setShowRegister(true)}
+                  className="font-bold text-[#9c6b2c] hover:text-[#704619]"
+                >
                   Create account
-                </Link>
+                </button>
               </p>
             </div>
           </div>
@@ -241,6 +246,24 @@ export const Login = () => {
               </button>
             );
           })}
+        </div>
+      </Modal>
+
+      <Modal
+        isOpen={showRegister}
+        onClose={() => setShowRegister(false)}
+        title="Register Your Hotel"
+        subtitle="Submit your hotel details for Super Admin approval."
+        maxWidth="max-w-2xl"
+      >
+        <div className="login-register-modal">
+          <RegisterForm
+            onSuccess={(msg) => {
+              setShowRegister(false);
+              navigate('/login', { replace: true, state: { registrationMessage: msg } });
+            }}
+            onRequestSignIn={() => setShowRegister(false)}
+          />
         </div>
       </Modal>
     </main>

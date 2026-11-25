@@ -760,7 +760,7 @@ export const StaffPage = () => {
               onChange={(e) => setStaffForm({ ...staffForm, password: e.target.value })} placeholder="••••••••" />
           </div>
           <PhoneInput label="Phone" value={staffForm.phone}
-            defaultCountry={hotel?.country}
+            defaultCountry="IN"
             onChange={(phone) => setStaffForm({ ...staffForm, phone })} />
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Select label="Department" value={staffForm.department}
@@ -822,7 +822,7 @@ export const StaffPage = () => {
             <Input label="Full Name" value={editForm.name || ''}
               onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} />
             <PhoneInput label="Phone" value={editForm.phone || ''}
-              defaultCountry={hotel?.country}
+              defaultCountry="IN"
               onChange={(phone) => setEditForm({ ...editForm, phone })} />
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

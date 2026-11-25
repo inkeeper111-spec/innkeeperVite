@@ -440,7 +440,7 @@ export const FrontDesk = () => {
               label="Phone Number"
               required
               value={walkInData.guestPhone}
-              defaultCountry={hotel?.country}
+              defaultCountry="IN"
               onChange={(phone) => setWalkInData({ ...walkInData, guestPhone: phone })}
             />
             <Input

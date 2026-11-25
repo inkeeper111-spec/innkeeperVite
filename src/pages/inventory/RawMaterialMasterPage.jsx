@@ -1,7 +1,7 @@
 import { PaginatedTable } from '../../components/ui/PaginatedTable';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ChevronDown, FolderPlus, PackageOpen, Pencil, Plus, RefreshCw, Search, ToggleLeft, ToggleRight } from 'lucide-react';
+import { ArrowLeft, ChevronDown, FolderPlus, PackageOpen, Pencil, Plus, RefreshCw, Search, ToggleLeft, ToggleRight, Upload } from 'lucide-react';
 import api, { showApiErrorToast } from '../../api/axios';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
@@ -15,7 +15,7 @@ import { getUnitConversionFactor, isPackageUnit, supportedUnitConversionFactorTo
 import { useStorageLocations } from './useStorageLocations';
 import dayjs from 'dayjs';
 
-const EMPTY_CATEGORY = { name: '', categoryCode: '', description: '', isActive: true };
+const EMPTY_CATEGORY = { name: '', description: '', isActive: true };
 const EMPTY_SUBCATEGORY = { categoryId: '', name: '', isActive: true };
 const EMPTY_MATERIAL = {
   name: '',
@@ -327,10 +327,15 @@ export const RawMaterialMasterPage = () => {
     event.preventDefault();
     setSaving(true);
     try {
+      const categoryPayload = {
+        name: categoryForm.name,
+        description: categoryForm.description,
+        isActive: categoryForm.isActive
+      };
       if (editingCategory) {
-        await api.patch(`/inventory/raw-materials/categories/${editingCategory._id}`, categoryForm);
+        await api.patch(`/inventory/raw-materials/categories/${editingCategory._id}`, categoryPayload);
       } else {
-        const { data } = await api.post('/inventory/raw-materials/categories', categoryForm);
+        const { data } = await api.post('/inventory/raw-materials/categories', categoryPayload);
         if (materialModalOpen && data?.data?._id) {
           setMaterialCategory(String(data.data._id));
         }
@@ -602,7 +607,10 @@ export const RawMaterialMasterPage = () => {
         </div>
         {canManage && (isCategoriesPage
           ? <Button icon={FolderPlus} onClick={() => { setEditingCategory(null); setCategoryForm(EMPTY_CATEGORY); setCategoryModalOpen(true); }}>Add category</Button>
-          : <Button icon={Plus} onClick={openNewMaterial}>Add raw material</Button>)}
+          : <div className="flex flex-wrap gap-2">
+            <Button variant="outline" icon={Upload} onClick={() => navigate('/inventory/raw-materials/bulk-upload')}>Bulk upload</Button>
+            <Button icon={Plus} onClick={openNewMaterial}>Add raw material</Button>
+          </div>)}
       </div>
 
       <div className="flex gap-2 border-b border-slate-200">
@@ -611,7 +619,7 @@ export const RawMaterialMasterPage = () => {
       </div>
 
       {isCategoriesPage ? (
-        <Card title="Categories and subcategories" subtitle="Keep category codes and activation status consistent across purchasing and stock records.">
+        <Card title="Categories and subcategories" subtitle="Manage category names, descriptions, and activation for purchasing and stock records.">
           <div className="space-y-4">
             {categories.map((category) => (
               <section key={category._id} className="rounded-xl border border-slate-200">
@@ -626,7 +634,7 @@ export const RawMaterialMasterPage = () => {
                     }
                   }} className="min-w-0 text-left">
                     <span className="flex flex-wrap items-center gap-2 font-semibold text-slate-900">{category.name}<Badge variant={category.isActive ? 'active' : 'default'}>{category.isActive ? 'Active' : 'Inactive'}</Badge></span>
-                    <span className="mt-1 block text-xs text-slate-500">{category.categoryCode || 'No code'}{category.description ? ` · ${category.description}` : ''}</span>
+                    {category.description ? <span className="mt-1 block text-xs text-slate-500">{category.description}</span> : null}
                   </button>
                   {canManage && <div className="flex flex-wrap gap-2">
                     <Button size="sm" variant="outline" icon={Plus} onClick={() => {
@@ -637,7 +645,7 @@ export const RawMaterialMasterPage = () => {
                     }}>Subcategory</Button>
                     <Button size="sm" variant="outline" icon={Pencil} onClick={() => {
                       setEditingCategory(category);
-                      setCategoryForm({ name: category.name || '', categoryCode: category.categoryCode || '', description: category.description || '', isActive: category.isActive !== false });
+                      setCategoryForm({ name: category.name || '', description: category.description || '', isActive: category.isActive !== false });
                       setCategoryModalOpen(true);
                     }}>Edit</Button>
                     <Button size="sm" variant="ghost" icon={category.isActive ? ToggleRight : ToggleLeft} onClick={() => toggleCategory(category)}>{category.isActive ? 'Deactivate' : 'Activate'}</Button>
@@ -836,7 +844,6 @@ export const RawMaterialMasterPage = () => {
       <Modal isOpen={categoryModalOpen} onClose={resetCategory} title={editingCategory ? 'Edit category' : 'Add category'} zIndex="z-[60]">
         <form onSubmit={saveCategory} className="space-y-4">
           <Input label="Category name" required value={categoryForm.name} onChange={(event) => setCategoryForm({ ...categoryForm, name: event.target.value })} />
-          <Input label="Category code" value={categoryForm.categoryCode} onChange={(event) => setCategoryForm({ ...categoryForm, categoryCode: event.target.value })} />
           <Input label="Description" value={categoryForm.description} onChange={(event) => setCategoryForm({ ...categoryForm, description: event.target.value })} />
           {editingCategory && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={categoryForm.isActive} onChange={(event) => setCategoryForm({ ...categoryForm, isActive: event.target.checked })} /> Active</label>}
           <div className="flex justify-end gap-2"><Button type="button" variant="secondary" onClick={resetCategory}>Cancel</Button><Button type="submit" loading={saving}>Save category</Button></div>

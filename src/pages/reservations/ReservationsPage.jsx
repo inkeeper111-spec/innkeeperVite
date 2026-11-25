@@ -720,7 +720,7 @@ export const ReservationsPage = () => {
               label="Phone Number"
               required
               value={bookingForm.guestPhone}
-              defaultCountry={hotel?.country}
+              defaultCountry="IN"
               onChange={(phone) => setBookingForm({ ...bookingForm, guestPhone: phone })}
             />
             <Input

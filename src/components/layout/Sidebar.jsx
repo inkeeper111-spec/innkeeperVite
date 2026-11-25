@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { NavLink, useNavigate, useLocation } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard,
   CalendarDays,
@@ -21,9 +21,7 @@ import {
   Settings,
   ShieldCheck,
   ChevronLeft,
-  ChevronRight,
   ChevronDown,
-  LogOut,
   Building2,
   Bell,
   KeyRound,
@@ -156,6 +154,8 @@ const moduleByPath = {
   '/inventory/items': 'inventory',
   '/inventory/stock': 'inventory',
   '/inventory/raw-materials': 'inventory',
+  '/inventory/raw-materials/bulk-upload': 'inventory',
+  '/inventory/raw-materials/bulk-upload/logs': 'inventory',
   '/inventory/raw-material-categories': 'inventory',
   '/inventory/recipes': 'inventory',
   '/inventory/production': 'inventory',
@@ -270,8 +270,7 @@ function findGroupForPath(pathname) {
 /* ───────────────────── component ───────────────────── */
 
 export const Sidebar = ({ isCollapsed, setIsCollapsed, isMobileOpen, setIsMobileOpen }) => {
-  const { user, hotel, logout } = useAuth();
-  const navigate = useNavigate();
+  const { user, hotel } = useAuth();
   const location = useLocation();
   const { unreadCount } = useNotifications();
 
@@ -288,11 +287,6 @@ export const Sidebar = ({ isCollapsed, setIsCollapsed, isMobileOpen, setIsMobile
     setExpandedGroup((prev) => (prev === key ? null : key));
   }, []);
 
-  const handleLogout = async () => {
-    await logout();
-    navigate('/login');
-  };
-
   /* build the subscription item with the correct path based on role */
   const subItem = subscriptionItem(user);
 
@@ -304,181 +298,186 @@ export const Sidebar = ({ isCollapsed, setIsCollapsed, isMobileOpen, setIsMobile
     return group;
   });
 
-  return (
-    <aside
-      role="dialog"
-      aria-modal={isMobileOpen ? 'true' : undefined}
-      aria-label="Application navigation"
-      className={`fixed inset-y-0 left-0 z-40 flex h-[100dvh] w-72 transform flex-col border-r border-white/[0.08] bg-gradient-to-b from-[#352219] via-orvelle-sidebar to-[#291810] text-slate-300 shadow-[8px_0_24px_rgba(29,16,11,0.12)] transition-all duration-300 ${
-        isMobileOpen ? 'translate-x-0' : '-translate-x-full min-[1100px]:translate-x-0'
-      } ${isCollapsed ? 'min-[1100px]:w-20' : 'min-[1100px]:w-64'}`}
-    >
-      {/* Brand Header */}
-      <div className="h-[4.5rem] flex flex-shrink-0 items-center justify-between px-4 border-b border-white/[0.08] bg-black/20">
-        <NestnnLogo size="md" dark className="overflow-hidden min-[1100px]:hidden" />
-        {!isCollapsed && (
-          <NestnnLogo size="md" dark className="hidden overflow-hidden min-[1100px]:block" />
-        )}
-        {isCollapsed && (
-          <NestnnLogo size="md" variant="icon" dark className="hidden mx-auto min-[1100px]:block" />
-        )}
+  /* Desktop open/close is CSS :hover (group-hover/sidebar) — no click needed.
+     Keep React state in sync for any consumers of isCollapsed. */
+  const syncExpanded = () => {
+    if (window.matchMedia('(min-width: 1100px)').matches) setIsCollapsed(false);
+  };
+  const syncCollapsed = () => {
+    if (window.matchMedia('(min-width: 1100px)').matches) setIsCollapsed(true);
+  };
 
-        <button
-          onClick={() => setIsCollapsed(!isCollapsed)}
-          className={`hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors min-[1100px]:block ${
-            isCollapsed ? 'min-[1100px]:hidden' : ''
-          }`}
-          title={isCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
-        >
-          <ChevronLeft className="w-5 h-5" />
-        </button>
+  return (
+    <div
+      className={`group/sidebar fixed inset-y-0 left-0 z-40 w-72 transform transition-transform duration-300 min-[1100px]:inset-y-3 min-[1100px]:left-3 min-[1100px]:w-20 min-[1100px]:hover:w-64 ${
+        isMobileOpen ? 'translate-x-0' : '-translate-x-full min-[1100px]:translate-x-0'
+      }`}
+      onMouseEnter={syncExpanded}
+      onMouseLeave={syncCollapsed}
+    >
+      <aside
+        role="navigation"
+        aria-label="Application navigation"
+        className="flex h-[100dvh] w-full flex-col overflow-hidden border border-white/[0.08] bg-gradient-to-b from-[#352219] via-orvelle-sidebar to-[#291810] text-slate-300 shadow-[8px_0_24px_rgba(29,16,11,0.12)] min-[1100px]:h-full min-[1100px]:rounded-2xl"
+      >
+        {/* Brand Header */}
+        <div className="flex h-[4.5rem] flex-shrink-0 items-center justify-between border-b border-white/[0.08] bg-black/20 px-4 min-[1100px]:justify-center min-[1100px]:group-hover/sidebar:justify-between">
+          <NestnnLogo size="md" dark className="overflow-hidden min-[1100px]:hidden" />
+          <NestnnLogo
+            size="md"
+            dark
+            className="hidden overflow-hidden min-[1100px]:hidden min-[1100px]:group-hover/sidebar:block"
+          />
+          <NestnnLogo
+            size="md"
+            variant="icon"
+            dark
+            className="mx-auto hidden min-[1100px]:block min-[1100px]:group-hover/sidebar:hidden"
+          />
+
           <button
+            type="button"
             onClick={() => setIsMobileOpen(false)}
-            className="min-[1100px]:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors"
+            className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-white/10 hover:text-white min-[1100px]:hidden"
             title="Close navigation"
           >
-            <ChevronLeft className="w-5 h-5" />
+            <ChevronLeft className="h-5 w-5" />
           </button>
-      </div>
-
-      {/* Hotel Context Badge */}
-      {!isCollapsed && hotel && (
-        <div className="border-b border-white/[0.07] bg-white/[0.03] px-4 py-3">
-          <p className="text-[10px] uppercase font-semibold tracking-[0.16em] text-slate-400">Property</p>
-          <p className="mt-0.5 truncate text-xs font-semibold text-white/90">{hotel.name}</p>
         </div>
-      )}
 
-      {/* Navigation */}
-      <nav className="flex-1 overflow-y-auto px-3 py-3" style={{ scrollbarWidth: 'none' }}>
-        {/* Standalone items (e.g. Super Admin) */}
-        {standaloneItems
-          .filter((item) => canSeeItem(item, user, hotel))
-          .map((item) => {
-            const Icon = item.icon;
-            return (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end
-                onClick={() => setIsMobileOpen(false)}
-                className={({ isActive }) =>
-                  `group flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium transition-all ${
-                    isActive
-                      ? 'bg-amber-400/[0.12] font-semibold text-amber-200'
-                      : 'text-slate-400 hover:bg-white/[0.05] hover:text-white'
-                  } ${isCollapsed ? 'min-[1100px]:justify-center min-[1100px]:px-0' : ''}`
-                }
-                title={isCollapsed ? item.label : undefined}
-              >
-                <Icon className="w-[18px] h-[18px] flex-shrink-0" />
-                <span className={`truncate ${isCollapsed ? 'min-[1100px]:hidden' : ''}`}>{item.label}</span>
-              </NavLink>
-            );
-          })}
+        {/* Hotel Context Badge — desktop: only while hovered */}
+        {hotel && (
+          <div className="border-b border-white/[0.07] bg-white/[0.03] px-4 py-3 min-[1100px]:hidden min-[1100px]:group-hover/sidebar:block">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400">Property</p>
+            <p className="mt-0.5 truncate text-xs font-semibold text-white/90">{hotel.name}</p>
+          </div>
+        )}
 
-        {/* Grouped sections */}
-        <div className="space-y-0.5">
-          {resolvedGroups.map((group) => {
-            const visibleItems = group.items.filter((item) => canSeeItem(item, user, hotel));
-            if (!visibleItems.length) return null;
-
-            const GroupIcon = group.icon;
-            const isExpanded = expandedGroup === group.key;
-            const hasActiveChild = visibleItems.some((item) => location.pathname.startsWith(item.to));
-
-            return (
-              <div key={group.key}>
-                {/* Group header */}
-                <button
-                  type="button"
-                  onClick={() => toggleGroup(group.key)}
-                  className={`w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium transition-all ${
-                    hasActiveChild && !isExpanded
-                      ? 'text-amber-200 bg-amber-400/[0.07]'
-                      : 'text-slate-400 hover:bg-white/[0.05] hover:text-white'
-                  } ${isCollapsed ? 'min-[1100px]:justify-center min-[1100px]:px-0' : ''}`}
-                  title={isCollapsed ? group.label : undefined}
+        {/* Navigation */}
+        <nav className="flex-1 overflow-y-auto px-3 py-3" style={{ scrollbarWidth: 'none' }}>
+          {standaloneItems
+            .filter((item) => canSeeItem(item, user, hotel))
+            .map((item) => {
+              const Icon = item.icon;
+              return (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end
+                  onClick={() => setIsMobileOpen(false)}
+                  title={item.label}
+                  className={({ isActive }) =>
+                    `flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium transition-all min-[1100px]:justify-center min-[1100px]:px-0 min-[1100px]:group-hover/sidebar:justify-start min-[1100px]:group-hover/sidebar:px-3 ${
+                      isActive
+                        ? 'bg-amber-400/[0.12] font-semibold text-amber-200'
+                        : 'text-slate-400 hover:bg-white/[0.05] hover:text-white'
+                    }`
+                  }
                 >
-                  <GroupIcon className="w-[18px] h-[18px] flex-shrink-0" />
-                  <span className={`flex-1 truncate text-left ${isCollapsed ? 'min-[1100px]:hidden' : ''}`}>
-                    {group.label}
+                  <Icon className="h-[18px] w-[18px] flex-shrink-0" />
+                  <span className="truncate min-[1100px]:hidden min-[1100px]:group-hover/sidebar:inline">
+                    {item.label}
                   </span>
-                  {/* notification badge on the group header when collapsed */}
-                  {group.key === 'settings' && unreadCount > 0 && !isExpanded && (
-                    <span className={`ml-auto text-[9px] font-extrabold bg-rose-500 text-white w-4 h-4 rounded-full flex items-center justify-center leading-none ${isCollapsed ? 'min-[1100px]:absolute min-[1100px]:-top-1 min-[1100px]:-right-1' : ''}`}>
-                      {unreadCount > 9 ? '9+' : unreadCount}
-                    </span>
-                  )}
-                  <ChevronDown
-                    className={`w-3.5 h-3.5 flex-shrink-0 text-slate-500 transition-transform duration-200 ${
-                      isExpanded ? 'rotate-0' : '-rotate-90'
-                    } ${isCollapsed ? 'min-[1100px]:hidden' : ''}`}
-                  />
-                </button>
+                </NavLink>
+              );
+            })}
 
-                {/* Group children — expand/collapse */}
-                <div
-                  className={`overflow-hidden transition-all duration-200 ${
-                    isExpanded ? 'max-h-[500px] opacity-100' : 'max-h-0 opacity-0'
-                  } ${isCollapsed ? 'min-[1100px]:max-h-0 min-[1100px]:opacity-0' : ''}`}
-                >
-                  <div className={`ml-3 border-l border-white/[0.08] pl-2.5 py-0.5 space-y-px`}>
-                    {visibleItems.map((item) => {
-                      const Icon = item.icon;
-                      const isNotifications = item.to === '/notifications';
-                      return (
-                        <NavLink
-                          key={item.to}
-                          to={item.to}
-                          onClick={() => setIsMobileOpen(false)}
-                          className={({ isActive }) =>
-                            `group flex items-center gap-2.5 rounded-md px-2.5 py-[7px] text-[13px] font-medium transition-all ${
-                              isActive || isNavItemActive(location.pathname, item)
-                                ? 'bg-amber-400/[0.10] font-semibold text-amber-200'
-                                : 'text-slate-400 hover:bg-white/[0.05] hover:text-white'
-                            }`
-                          }
-                        >
-                          <Icon className="w-4 h-4 flex-shrink-0" />
-                          <span className="truncate">{item.label}</span>
-                          {isNotifications && unreadCount > 0 && (
-                            <span className="ml-auto text-[9px] font-extrabold bg-rose-500 text-white px-1.5 py-0.5 rounded-full leading-none">
-                              {unreadCount}
-                            </span>
-                          )}
-                        </NavLink>
-                      );
-                    })}
+          <div className="space-y-0.5">
+            {resolvedGroups.map((group) => {
+              const visibleItems = group.items.filter((item) => canSeeItem(item, user, hotel));
+              if (!visibleItems.length) return null;
+
+              const GroupIcon = group.icon;
+              const isExpanded = expandedGroup === group.key;
+              const hasActiveChild = visibleItems.some((item) => location.pathname.startsWith(item.to));
+
+              return (
+                <div key={group.key}>
+                  <button
+                    type="button"
+                    onClick={() => toggleGroup(group.key)}
+                    title={group.label}
+                    className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium transition-all min-[1100px]:justify-center min-[1100px]:px-0 min-[1100px]:group-hover/sidebar:justify-start min-[1100px]:group-hover/sidebar:px-3 ${
+                      hasActiveChild && !isExpanded
+                        ? 'bg-amber-400/[0.07] text-amber-200'
+                        : 'text-slate-400 hover:bg-white/[0.05] hover:text-white'
+                    }`}
+                  >
+                    <GroupIcon className="h-[18px] w-[18px] flex-shrink-0" />
+                    <span className="flex-1 truncate text-left min-[1100px]:hidden min-[1100px]:group-hover/sidebar:inline">
+                      {group.label}
+                    </span>
+                    {group.key === 'settings' && unreadCount > 0 && !isExpanded && (
+                      <span className="ml-auto flex h-4 w-4 items-center justify-center rounded-full bg-rose-500 text-[9px] font-extrabold leading-none text-white min-[1100px]:absolute min-[1100px]:-right-1 min-[1100px]:-top-1 min-[1100px]:group-hover/sidebar:static">
+                        {unreadCount > 9 ? '9+' : unreadCount}
+                      </span>
+                    )}
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 flex-shrink-0 text-slate-500 transition-transform duration-200 min-[1100px]:hidden min-[1100px]:group-hover/sidebar:inline ${
+                        isExpanded ? 'rotate-0' : '-rotate-90'
+                      }`}
+                    />
+                  </button>
+
+                  <div
+                    className={`overflow-hidden transition-all duration-200 ${
+                      isExpanded ? 'max-h-[500px] opacity-100' : 'max-h-0 opacity-0'
+                    } min-[1100px]:max-h-0 min-[1100px]:opacity-0 ${
+                      isExpanded
+                        ? 'min-[1100px]:group-hover/sidebar:max-h-[500px] min-[1100px]:group-hover/sidebar:opacity-100'
+                        : ''
+                    }`}
+                  >
+                    <div className="ml-3 space-y-px border-l border-white/[0.08] py-0.5 pl-2.5">
+                      {visibleItems.map((item) => {
+                        const Icon = item.icon;
+                        const isNotifications = item.to === '/notifications';
+                        return (
+                          <NavLink
+                            key={item.to}
+                            to={item.to}
+                            onClick={() => setIsMobileOpen(false)}
+                            className={({ isActive }) =>
+                              `flex items-center gap-2.5 rounded-md px-2.5 py-[7px] text-[13px] font-medium transition-all ${
+                                isActive || isNavItemActive(location.pathname, item)
+                                  ? 'bg-amber-400/[0.10] font-semibold text-amber-200'
+                                  : 'text-slate-400 hover:bg-white/[0.05] hover:text-white'
+                              }`
+                            }
+                          >
+                            <Icon className="h-4 w-4 flex-shrink-0" />
+                            <span className="truncate">{item.label}</span>
+                            {isNotifications && unreadCount > 0 && (
+                              <span className="ml-auto rounded-full bg-rose-500 px-1.5 py-0.5 text-[9px] font-extrabold leading-none text-white">
+                                {unreadCount}
+                              </span>
+                            )}
+                          </NavLink>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
-      </nav>
-
-      {/* Footer Profile & Logout */}
-      <div className="border-t border-white/[0.08] bg-black/15 p-3">
-        <div className={`flex items-center gap-3 ${isCollapsed ? 'min-[1100px]:justify-center' : 'px-2 py-1'}`}>
-          <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full border border-amber-300/30 bg-amber-400/10 text-[11px] font-bold uppercase text-amber-200">
-            {user?.name?.charAt(0) || 'U'}
+              );
+            })}
           </div>
-          <div className={`flex-1 min-w-0 ${isCollapsed ? 'min-[1100px]:hidden' : ''}`}>
-              <p className="text-xs font-semibold text-white truncate">{user?.name}</p>
-              <p className="text-[10px] text-slate-400 uppercase font-medium truncate">
+        </nav>
+
+        {/* Footer profile (Sign Out lives in the header user menu) */}
+        <div className="border-t border-white/[0.08] bg-black/15 p-3">
+          <div className="flex items-center gap-3 px-2 py-1 min-[1100px]:justify-center min-[1100px]:px-0 min-[1100px]:group-hover/sidebar:justify-start min-[1100px]:group-hover/sidebar:px-2">
+            <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full border border-amber-300/30 bg-amber-400/10 text-[11px] font-bold uppercase text-amber-200">
+              {user?.name?.charAt(0) || 'U'}
+            </div>
+            <div className="min-w-0 flex-1 min-[1100px]:hidden min-[1100px]:group-hover/sidebar:block">
+              <p className="truncate text-xs font-semibold text-white">{user?.name}</p>
+              <p className="truncate text-[10px] font-medium uppercase text-slate-400">
                 {user?.role?.replace(/_/g, ' ')}
               </p>
+            </div>
           </div>
-          <button
-            onClick={handleLogout}
-            className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-white/[0.07] hover:text-rose-300"
-            title="Sign Out"
-          >
-            <LogOut className="w-4 h-4" />
-          </button>
         </div>
-      </div>
-    </aside>
+      </aside>
+    </div>
   );
 };
