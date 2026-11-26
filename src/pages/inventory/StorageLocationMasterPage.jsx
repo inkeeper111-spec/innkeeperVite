@@ -9,11 +9,15 @@ import { DataSkeleton } from '../../components/ui/DataSkeleton';
 import { Modal } from '../../components/ui/Modal';
 import { Select } from '../../components/ui/Select';
 import { useAuth } from '../../contexts/AuthContext';
+import { useCurrency } from '../../hooks/useCurrency';
 
 const EMPTY_FORM = { locationName: '', locationTypeId: '', description: '' };
 
+const formatQuantity = (value) => Number(value || 0).toLocaleString(undefined, { maximumFractionDigits: 3 });
+
 export const StorageLocationMasterPage = () => {
   const { user } = useAuth();
+  const { formatCurrency } = useCurrency();
   const canWrite = ['hotel_admin', 'super_admin'].includes(user?.role)
     || user?.permissions?.['storage_locations.create'] === true
     || user?.permissions?.['storage_locations.update'] === true;
@@ -26,6 +30,9 @@ export const StorageLocationMasterPage = () => {
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [modalOpen, setModalOpen] = useState(false);
+  const [selectedLocationId, setSelectedLocationId] = useState('');
+  const [stock, setStock] = useState(null);
+  const [stockLoading, setStockLoading] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -84,6 +91,22 @@ export const StorageLocationMasterPage = () => {
       showApiErrorToast(error, 'Failed to save storage location');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const openStock = async (location) => {
+    if (!location.isActive) return;
+    setSelectedLocationId(location._id);
+    setStockLoading(true);
+    setStock(null);
+    try {
+      const response = await api.get(`/inventory/storage-locations/${location._id}/stock`);
+      setStock(response.data.data);
+    } catch (error) {
+      setSelectedLocationId('');
+      showApiErrorToast(error, 'Failed to load location stock');
+    } finally {
+      setStockLoading(false);
     }
   };
 
@@ -146,7 +169,11 @@ export const StorageLocationMasterPage = () => {
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {visibleLocations.map((location) => (
-            <Card key={location._id} className="flex min-w-0 flex-col gap-4 p-4 sm:p-5">
+            <div
+              key={location._id}
+              onClick={() => openStock(location)}
+              className={`flex min-w-0 flex-col gap-4 rounded-xl border border-orvelle-border/80 bg-white p-4 shadow-sm sm:p-5 ${location.isActive ? 'cursor-pointer' : ''} ${selectedLocationId === location._id ? 'ring-2 ring-orvelle-champagne' : ''}`}
+            >
               <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 items-start gap-3">
                   <span className="rounded-xl bg-orvelle-champagne/10 p-2.5 text-orvelle-champagne">
@@ -162,7 +189,10 @@ export const StorageLocationMasterPage = () => {
               <p className="min-h-10 break-words text-sm text-orvelle-muted">
                 {location.description || 'No description provided.'}
               </p>
-              {canWrite && <div className="mt-auto flex flex-wrap justify-end gap-2 border-t border-orvelle-border/60 pt-3">
+              {location.isActive && (
+                <p className="text-xs font-semibold text-orvelle-champagne">View items, quantities, and prices</p>
+              )}
+              {canWrite && <div className="mt-auto flex flex-wrap justify-end gap-2 border-t border-orvelle-border/60 pt-3" onClick={(event) => event.stopPropagation()}>
                 <Button variant="outline" size="sm" onClick={() => openEdit(location)}>
                   <Pencil size={14} className="mr-1.5" /> Edit
                 </Button>
@@ -171,9 +201,70 @@ export const StorageLocationMasterPage = () => {
                   {location.isActive ? 'Deactivate' : 'Activate'}
                 </Button>
               </div>}
-            </Card>
+            </div>
           ))}
         </div>
+      )}
+
+      {(stockLoading || stock) && (
+        <Card className="overflow-hidden p-4 sm:p-5">
+          <div className="mb-4 flex items-start justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-semibold text-orvelle-primary">
+                {stock?.locationName || 'Location stock'}
+              </h2>
+              <p className="mt-1 text-sm text-orvelle-muted">
+                Received quantity is what entered this location. Used is the amount no longer remaining. Current value uses each batch unit cost.
+              </p>
+            </div>
+            <Button variant="outline" size="sm" onClick={() => { setSelectedLocationId(''); setStock(null); }}>Close</Button>
+          </div>
+          {stockLoading ? (
+            <DataSkeleton rows={4} columns={6} label="Loading location stock" />
+          ) : stock.items.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-orvelle-border px-4 py-8 text-center text-sm text-orvelle-muted">
+              No items are recorded at this location.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="min-w-full text-left text-sm">
+                <thead className="border-b border-orvelle-border text-xs uppercase tracking-wide text-orvelle-muted">
+                  <tr>
+                    <th className="px-3 py-2 font-semibold">Item</th>
+                    <th className="px-3 py-2 font-semibold">Received</th>
+                    <th className="px-3 py-2 font-semibold">Used</th>
+                    <th className="px-3 py-2 font-semibold">Current</th>
+                    <th className="px-3 py-2 font-semibold">Unit cost</th>
+                    <th className="px-3 py-2 font-semibold">Current value</th>
+                    <th className="px-3 py-2 font-semibold">Purchase value</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {stock.items.map((item) => (
+                    <tr key={item.itemId} className="border-b border-orvelle-border/60">
+                      <td className="px-3 py-3">
+                        <p className="font-medium text-orvelle-primary">{item.itemName}</p>
+                        <p className="text-xs text-orvelle-muted">{item.itemCode ? `${item.itemCode} · ` : ''}{item.batchCount} batch{item.batchCount === 1 ? '' : 'es'}</p>
+                      </td>
+                      <td className="px-3 py-3 whitespace-nowrap">{formatQuantity(item.receivedQuantity)} {item.unit}</td>
+                      <td className="px-3 py-3 whitespace-nowrap">{formatQuantity(item.usedQuantity)} {item.unit}</td>
+                      <td className="px-3 py-3 whitespace-nowrap font-medium">{formatQuantity(item.currentQuantity)} {item.unit}</td>
+                      <td className="px-3 py-3 whitespace-nowrap">{formatCurrency(item.averageUnitCost)}</td>
+                      <td className="px-3 py-3 whitespace-nowrap">{formatCurrency(item.currentValue)}</td>
+                      <td className="px-3 py-3 whitespace-nowrap">{formatCurrency(item.purchaseValue)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td className="px-3 py-3 font-semibold text-orvelle-primary" colSpan={5}>Total current value</td>
+                    <td className="px-3 py-3 font-semibold text-orvelle-primary" colSpan={2}>{formatCurrency(stock.currentValue)}</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          )}
+        </Card>
       )}
 
       {canWrite && <Modal

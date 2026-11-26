@@ -1,5 +1,5 @@
 import { PaginatedTable } from '../../components/ui/PaginatedTable';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import api from '../../api/axios';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
@@ -36,6 +36,8 @@ export const MenuManagementPage = () => {
   const [catFilter, setCatFilter] = useState('all');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [savingItem, setSavingItem] = useState(false);
+  const savingItemRef = useRef(false);
 
   // ── Category modal ──
   const [isCatModalOpen, setIsCatModalOpen] = useState(false);
@@ -152,6 +154,9 @@ export const MenuManagementPage = () => {
 
   const handleSaveItem = async (e) => {
     e.preventDefault();
+    if (savingItemRef.current) return;
+    savingItemRef.current = true;
+    setSavingItem(true);
     setError('');
     const payload = {
       ...itemForm,
@@ -177,6 +182,9 @@ export const MenuManagementPage = () => {
       fetchMenu();
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to save menu item.');
+    } finally {
+      savingItemRef.current = false;
+      setSavingItem(false);
     }
   };
 
@@ -640,7 +648,7 @@ export const MenuManagementPage = () => {
 
           <div className="flex justify-end gap-3 pt-3">
             <Button variant="secondary" type="button" onClick={() => setIsItemModalOpen(false)}>Cancel</Button>
-            <Button variant="primary" type="submit" disabled={!itemForm.categoryId}>
+            <Button variant="primary" type="submit" disabled={!itemForm.categoryId} loading={savingItem}>
               {editingItem ? 'Save Changes' : 'Add to Menu'}
             </Button>
           </div>

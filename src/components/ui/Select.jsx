@@ -66,6 +66,7 @@ export const Select = ({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [menuStyle, setMenuStyle] = useState({});
+  const [listMaxHeight, setListMaxHeight] = useState();
 
   const items = useMemo(() => collectOptions(children, options), [children, options]);
   const filteredItems = useMemo(() => {
@@ -88,16 +89,26 @@ export const Select = ({
     const trigger = buttonRef.current;
     if (!trigger) return;
     const rect = trigger.getBoundingClientRect();
-    const menuHeight = Math.min(items.length * 40 + 16, 280);
-    const spaceBelow = window.innerHeight - rect.bottom - 12;
-    const openUp = spaceBelow < menuHeight && rect.top > spaceBelow;
+    const gap = 6;
+    const viewportPadding = 12;
+    const searchBlock = searchable ? 57 : 0;
+    const listDesired = Math.min(Math.max(items.length, 1) * 40 + 12, 256);
+    const desiredHeight = searchBlock + listDesired;
+    const spaceBelow = Math.max(0, window.innerHeight - rect.bottom - gap - viewportPadding);
+    const spaceAbove = Math.max(0, rect.top - gap - viewportPadding);
+    const openUp = spaceBelow < desiredHeight && spaceAbove > spaceBelow;
+    const available = Math.max(searchBlock + 80, openUp ? spaceAbove : spaceBelow);
+    const maxHeight = Math.min(desiredHeight, available);
+    const width = Math.min(Math.max(rect.width, 176), window.innerWidth - 24);
+    setListMaxHeight(Math.max(80, maxHeight - searchBlock));
     setMenuStyle({
       position: 'fixed',
-      top: openUp ? undefined : rect.bottom + 6,
-      bottom: openUp ? window.innerHeight - rect.top + 6 : undefined,
-      left: Math.max(12, Math.min(rect.left, window.innerWidth - Math.min(Math.max(rect.width, 176), window.innerWidth - 24) - 12)),
-      width: Math.min(Math.max(rect.width, 176), window.innerWidth - 24),
+      top: openUp ? undefined : rect.bottom + gap,
+      bottom: openUp ? window.innerHeight - rect.top + gap : undefined,
+      left: Math.max(viewportPadding, Math.min(rect.left, window.innerWidth - width - viewportPadding)),
+      width,
       maxWidth: window.innerWidth - 24,
+      maxHeight,
       zIndex: 80
     });
   };
@@ -125,7 +136,7 @@ export const Select = ({
       window.removeEventListener('resize', updateMenuPosition);
       window.removeEventListener('scroll', updateMenuPosition, true);
     };
-  }, [open, items.length]);
+  }, [open, items.length, searchable]);
 
   const sizeClasses = size === 'sm'
     ? 'px-3 py-1.5 text-xs rounded-lg'
@@ -195,10 +206,10 @@ export const Select = ({
         <div
           ref={menuRef}
           style={menuStyle}
-          className="premium-select-menu overflow-hidden rounded-xl border border-orvelle-border bg-white shadow-[0_18px_50px_rgba(59,36,26,0.18)]"
+          className="premium-select-menu flex flex-col overflow-hidden rounded-xl border border-orvelle-border bg-white shadow-[0_18px_50px_rgba(59,36,26,0.18)]"
         >
           {searchable && (
-            <div className="sticky top-0 border-b border-orvelle-border bg-white p-2">
+            <div className="shrink-0 border-b border-orvelle-border bg-white p-2">
               <div className="flex items-center gap-2 rounded-lg border border-orvelle-border px-2.5 focus-within:border-orvelle-champagne focus-within:ring-2 focus-within:ring-orvelle-champagne/20">
                 <Search className="h-4 w-4 flex-shrink-0 text-orvelle-muted" aria-hidden="true" />
                 <input
@@ -213,7 +224,7 @@ export const Select = ({
               </div>
             </div>
           )}
-          <div role="listbox" className="max-h-64 overflow-y-auto py-1.5">
+          <div role="listbox" className="min-h-0 overflow-y-auto py-1.5" style={{ maxHeight: listMaxHeight }}>
             {filteredItems.map((item, index) => {
               const isActive = String(item.value) === String(value ?? '');
               const previous = filteredItems[index - 1];

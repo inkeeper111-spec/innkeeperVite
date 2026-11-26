@@ -294,6 +294,8 @@ export const InventoryPage = () => {
     expectedPreparationLossPercent: 0,
     ingredients: [{ itemId: '', quantity: 1, unit: '', optional: false, substituteItemId: '', substituteQuantity: '', substituteUnit: '' }]
   });
+  const [savingRecipe, setSavingRecipe] = useState(false);
+  const savingRecipeRef = useRef(false);
   const [transferForm, setTransferForm] = useState({
     itemId: '',
     quantity: 1,
@@ -1424,6 +1426,9 @@ export const InventoryPage = () => {
 
   const handleSaveRecipe = async (e) => {
     e.preventDefault();
+    if (savingRecipeRef.current) return;
+    savingRecipeRef.current = true;
+    setSavingRecipe(true);
     try {
       await api.post('/inventory/recipes', {
         ...recipeForm,
@@ -1459,6 +1464,9 @@ export const InventoryPage = () => {
       fetchInventory();
     } catch (err) {
       showApiErrorToast(err, 'Could not save recipe');
+    } finally {
+      savingRecipeRef.current = false;
+      setSavingRecipe(false);
     }
   };
 
@@ -5878,6 +5886,7 @@ export const InventoryPage = () => {
               type="submit"
               form="inventory-recipe-form"
               className="w-full sm:w-auto"
+              loading={savingRecipe}
             >
               {editingRecipe ? 'Save new version' : 'Create recipe'}
             </Button>

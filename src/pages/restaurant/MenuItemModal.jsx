@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import api from '../../api/axios';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
@@ -43,6 +43,8 @@ export const MenuItemModal = ({ isOpen, onClose, categories, item = null, onSave
   const availabilityId = useId();
   const [itemForm, setItemForm] = useState(() => createEmptyForm(categories));
   const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -57,6 +59,9 @@ export const MenuItemModal = ({ isOpen, onClose, categories, item = null, onSave
 
   const handleSaveItem = async (event) => {
     event.preventDefault();
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
     setError('');
     const payload = {
       ...itemForm,
@@ -79,6 +84,9 @@ export const MenuItemModal = ({ isOpen, onClose, categories, item = null, onSave
       onSaved({ item: data.data, name: payload.name, wasEditing: Boolean(item) });
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to save menu item.');
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
     }
   };
 
@@ -241,7 +249,7 @@ export const MenuItemModal = ({ isOpen, onClose, categories, item = null, onSave
 
         <div className="flex justify-end gap-3 pt-3">
           <Button variant="secondary" type="button" onClick={onClose}>Cancel</Button>
-          <Button variant="primary" type="submit" disabled={!itemForm.categoryId}>
+          <Button variant="primary" type="submit" disabled={!itemForm.categoryId} loading={saving}>
             {item ? 'Save Changes' : 'Add to Menu'}
           </Button>
         </div>
