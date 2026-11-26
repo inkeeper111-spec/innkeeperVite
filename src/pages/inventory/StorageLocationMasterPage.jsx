@@ -208,16 +208,16 @@ export const StorageLocationMasterPage = () => {
 
       {(stockLoading || stock) && (
         <Card className="overflow-hidden p-4 sm:p-5">
-          <div className="mb-4 flex items-start justify-between gap-3">
-            <div>
-              <h2 className="text-lg font-semibold text-orvelle-primary">
+          <div className="mb-4 flex flex-col gap-3 min-[480px]:flex-row min-[480px]:items-start min-[480px]:justify-between">
+            <div className="min-w-0 flex-1 [overflow-wrap:normal]">
+              <h2 className="text-lg font-semibold text-orvelle-primary sm:text-xl">
                 {stock?.locationName || 'Location stock'}
               </h2>
-              <p className="mt-1 text-sm text-orvelle-muted">
+              <p className="mt-1 text-sm leading-5 text-orvelle-muted">
                 Received quantity is what entered this location. Used is the amount no longer remaining. Current value uses each batch unit cost.
               </p>
             </div>
-            <Button variant="outline" size="sm" onClick={() => { setSelectedLocationId(''); setStock(null); }}>Close</Button>
+            <Button variant="outline" size="sm" className="shrink-0 self-start whitespace-nowrap" onClick={() => { setSelectedLocationId(''); setStock(null); }}>Close</Button>
           </div>
           {stockLoading ? (
             <DataSkeleton rows={4} columns={6} label="Loading location stock" />
@@ -226,39 +226,39 @@ export const StorageLocationMasterPage = () => {
               No items are recorded at this location.
             </p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="min-w-full text-left text-sm">
+            <div className="table-scroll">
+              <table className="w-full min-w-[44rem] text-left text-sm [overflow-wrap:normal]">
                 <thead className="border-b border-orvelle-border text-xs uppercase tracking-wide text-orvelle-muted">
                   <tr>
-                    <th className="px-3 py-2 font-semibold">Item</th>
-                    <th className="px-3 py-2 font-semibold">Received</th>
-                    <th className="px-3 py-2 font-semibold">Used</th>
-                    <th className="px-3 py-2 font-semibold">Current</th>
-                    <th className="px-3 py-2 font-semibold">Unit cost</th>
-                    <th className="px-3 py-2 font-semibold">Current value</th>
-                    <th className="px-3 py-2 font-semibold">Purchase value</th>
+                    <th className="whitespace-nowrap px-3 py-2 font-semibold">Item</th>
+                    <th className="whitespace-nowrap px-3 py-2 font-semibold">Received</th>
+                    <th className="whitespace-nowrap px-3 py-2 font-semibold">Used</th>
+                    <th className="whitespace-nowrap px-3 py-2 font-semibold">Current</th>
+                    <th className="whitespace-nowrap px-3 py-2 font-semibold">Unit cost</th>
+                    <th className="whitespace-nowrap px-3 py-2 font-semibold">Current value</th>
+                    <th className="whitespace-nowrap px-3 py-2 font-semibold">Purchase value</th>
                   </tr>
                 </thead>
                 <tbody>
                   {stock.items.map((item) => (
                     <tr key={item.itemId} className="border-b border-orvelle-border/60">
                       <td className="px-3 py-3">
-                        <p className="font-medium text-orvelle-primary">{item.itemName}</p>
-                        <p className="text-xs text-orvelle-muted">{item.itemCode ? `${item.itemCode} · ` : ''}{item.batchCount} batch{item.batchCount === 1 ? '' : 'es'}</p>
+                        <p className="whitespace-nowrap font-medium text-orvelle-primary">{item.itemName}</p>
+                        <p className="whitespace-nowrap text-xs text-orvelle-muted">{item.itemCode ? `${item.itemCode} · ` : ''}{item.batchCount} batch{item.batchCount === 1 ? '' : 'es'}</p>
                       </td>
-                      <td className="px-3 py-3 whitespace-nowrap">{formatQuantity(item.receivedQuantity)} {item.unit}</td>
-                      <td className="px-3 py-3 whitespace-nowrap">{formatQuantity(item.usedQuantity)} {item.unit}</td>
-                      <td className="px-3 py-3 whitespace-nowrap font-medium">{formatQuantity(item.currentQuantity)} {item.unit}</td>
-                      <td className="px-3 py-3 whitespace-nowrap">{formatCurrency(item.averageUnitCost)}</td>
-                      <td className="px-3 py-3 whitespace-nowrap">{formatCurrency(item.currentValue)}</td>
-                      <td className="px-3 py-3 whitespace-nowrap">{formatCurrency(item.purchaseValue)}</td>
+                      <td className="whitespace-nowrap px-3 py-3">{formatQuantity(item.receivedQuantity)} {item.unit}</td>
+                      <td className="whitespace-nowrap px-3 py-3">{formatQuantity(item.usedQuantity)} {item.unit}</td>
+                      <td className="whitespace-nowrap px-3 py-3 font-medium">{formatQuantity(item.currentQuantity)} {item.unit}</td>
+                      <td className="whitespace-nowrap px-3 py-3">{formatCurrency(item.averageUnitCost)}</td>
+                      <td className="whitespace-nowrap px-3 py-3">{formatCurrency(item.currentValue)}</td>
+                      <td className="whitespace-nowrap px-3 py-3">{formatCurrency(item.purchaseValue)}</td>
                     </tr>
                   ))}
                 </tbody>
                 <tfoot>
                   <tr>
-                    <td className="px-3 py-3 font-semibold text-orvelle-primary" colSpan={5}>Total current value</td>
-                    <td className="px-3 py-3 font-semibold text-orvelle-primary" colSpan={2}>{formatCurrency(stock.currentValue)}</td>
+                    <td className="whitespace-nowrap px-3 py-3 font-semibold text-orvelle-primary" colSpan={5}>Total current value</td>
+                    <td className="whitespace-nowrap px-3 py-3 font-semibold text-orvelle-primary" colSpan={2}>{formatCurrency(stock.currentValue)}</td>
                   </tr>
                 </tfoot>
               </table>
