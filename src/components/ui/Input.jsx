@@ -1,7 +1,20 @@
 import React, { useId } from 'react';
 import { DatePicker } from './DatePicker';
 import { MonthPicker } from './MonthPicker';
+import { TimePicker } from './TimePicker';
 import { FieldInfo } from './FieldInfo';
+
+const splitDateTimeLocal = (value = '') => {
+  if (!value) return { date: '', time: '' };
+  const [date = '', timeWithSeconds = ''] = String(value).split('T');
+  const time = timeWithSeconds.slice(0, 5);
+  return { date, time };
+};
+
+const joinDateTimeLocal = (date, time) => {
+  if (!date) return '';
+  return `${date}T${time || '00:00'}`;
+};
 
 export const Input = ({
   label,
@@ -43,6 +56,78 @@ export const Input = ({
         info={info}
         className={className}
       />
+    );
+  }
+
+  if (props.type === 'time') {
+    return (
+      <TimePicker
+        {...props}
+        id={inputId}
+        label={label}
+        required={required}
+        error={error}
+        helperText={helperText}
+        info={info}
+        className={className}
+      />
+    );
+  }
+
+  // Nestnn DatePicker + TimePicker instead of browser datetime-local widgets
+  if (props.type === 'datetime-local') {
+    const { value = '', onChange, name, disabled, min, max } = props;
+    const { date, time } = splitDateTimeLocal(value);
+    const minDate = min ? splitDateTimeLocal(min).date : undefined;
+    const maxDate = max ? splitDateTimeLocal(max).date : undefined;
+
+    const emit = (nextDate, nextTime) => {
+      onChange?.({
+        target: {
+          name,
+          value: joinDateTimeLocal(nextDate, nextTime),
+          type: 'datetime-local'
+        }
+      });
+    };
+
+    return (
+      <div className="w-full min-w-0">
+        {label && (
+          <div className="mb-1.5 flex min-h-8 items-start justify-between gap-2">
+            <label htmlFor={inputId} className="min-w-0 flex-1 text-xs font-semibold uppercase leading-4 tracking-wider text-orvelle-primary">
+              {label} {required && <span className="text-orvelle-error">*</span>}
+            </label>
+            {info && <FieldInfo text={info} label={label} />}
+          </div>
+        )}
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
+          <DatePicker
+            id={inputId}
+            name={name ? `${name}-date` : undefined}
+            value={date}
+            min={minDate}
+            max={maxDate}
+            required={required}
+            disabled={disabled}
+            placeholder="Select date"
+            onChange={(event) => emit(event.target.value, time)}
+            className={className}
+          />
+          <TimePicker
+            id={`${inputId}-time`}
+            name={name ? `${name}-time` : undefined}
+            value={time}
+            required={required && Boolean(date)}
+            disabled={disabled}
+            placeholder="Select time"
+            onChange={(event) => emit(date, event.target.value)}
+            className={className}
+          />
+        </div>
+        {error && <p className="mt-1.5 text-xs text-rose-500">{error}</p>}
+        {helperText && !error && <p className="mt-1.5 text-xs text-slate-500">{helperText}</p>}
+      </div>
     );
   }
 

@@ -23,6 +23,8 @@ import { RestaurantBillingPage } from './pages/restaurant/RestaurantBillingPage'
 import { InventoryPage } from './pages/inventory/InventoryPage';
 import { ProductionPage } from './pages/inventory/ProductionPage';
 import { RawMaterialMasterPage } from './pages/inventory/RawMaterialMasterPage';
+import { RawMaterialBulkUploadPage } from './pages/inventory/RawMaterialBulkUploadPage';
+import { RawMaterialBulkUploadLogsPage } from './pages/inventory/RawMaterialBulkUploadLogsPage';
 import { StorageLocationMasterPage } from './pages/inventory/StorageLocationMasterPage';
 import { ProcurementPage } from './pages/inventory/ProcurementPage';
 import { ExpensesPage } from './pages/expenses/ExpensesPage';
@@ -132,6 +134,8 @@ const ProtectedRoute = ({
     '/inventory/items': 'raw_materials.view',
     '/inventory/stock': 'stock_verification.view',
     '/inventory/raw-materials': 'raw_materials.view',
+    '/inventory/raw-materials/bulk-upload': 'raw_materials.view',
+    '/inventory/raw-materials/bulk-upload/logs': 'raw_materials.view',
     '/inventory/raw-material-categories': 'raw_materials.view',
     '/inventory/recipes': 'restaurant_recipes.view',
     '/inventory/production': 'food_production.view',
@@ -283,6 +287,8 @@ export const App = () => {
           }
         />
         <Route path="/inventory/raw-materials" element={<RawMaterialMasterPage />} />
+        <Route path="/inventory/raw-materials/bulk-upload" element={<RawMaterialBulkUploadPage />} />
+        <Route path="/inventory/raw-materials/bulk-upload/logs" element={<RawMaterialBulkUploadLogsPage />} />
         <Route path="/inventory/production" element={<ProductionPage />} />
         <Route
           path="/inventory/storage-locations"

@@ -13,8 +13,9 @@ const countryOptions = getCountries()
   }))
   .sort((a, b) => a.name.localeCompare(b.name));
 
-const preferredCountries = ['US', 'IN', 'GB', 'CA', 'AU', 'DE', 'FR', 'JP'];
+const preferredCountries = ['IN', 'US', 'GB', 'CA', 'AU', 'DE', 'FR', 'JP'];
 const PHONE_VALIDATION_MESSAGE = 'Digits only; the full number including country code must be 10 to 15 digits.';
+const DEFAULT_PHONE_COUNTRY = 'IN';
 
 const getNumberPlaceholder = (country) => ({
   US: '5555555555',
@@ -25,12 +26,12 @@ const getNumberPlaceholder = (country) => ({
 }[country] || '1234567890');
 
 const resolveCountry = (value) => {
-  if (!value) return 'US';
+  if (!value) return DEFAULT_PHONE_COUNTRY;
   const normalized = value.trim().toLowerCase();
   const byCode = countryOptions.find(({ country }) => country.toLowerCase() === normalized);
   if (byCode) return byCode.country;
   const byName = countryOptions.find(({ name }) => name.toLowerCase() === normalized);
-  return byName?.country || 'US';
+  return byName?.country || DEFAULT_PHONE_COUNTRY;
 };
 
 const parsePhoneValue = (value, preferredCountry) => {
@@ -69,7 +70,7 @@ export const PhoneInput = ({
   label,
   value = '',
   onChange,
-  defaultCountry = 'US',
+  defaultCountry = DEFAULT_PHONE_COUNTRY,
   required = false,
   helperText,
   className = ''

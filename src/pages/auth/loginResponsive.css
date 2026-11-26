@@ -1,0 +1,683 @@
+/**
+ * Nestnn login / register portal responsive scale.
+ * Resilink-admin inspired: font + box sizes step up/down by screen width.
+ * Scoped under .login-portal so global app styles stay untouched.
+ */
+
+/* Login owns its own type scale. Don't also shrink it through the app root font-size. */
+html:has(.login-portal) {
+  font-size: 16px !important;
+}
+
+.login-portal {
+  /* Defaults = large phone baseline; each breakpoint overrides */
+  --lp-pad-x: 1.25rem;
+  --lp-pad-y: 1.25rem;
+  --lp-card-max: 540px;
+  --lp-logo-h: 6.5rem;
+  --lp-logo-w: 12rem;
+  --lp-banner-h: clamp(140px, 28vw, 200px);
+  --lp-heading: 1.75rem;
+  --lp-sub: 0.875rem;
+  --lp-eyebrow: 0.625rem;
+  --lp-label: 0.8125rem;
+  --lp-body: 0.875rem;
+  --lp-caption: 0.6875rem;
+  --lp-btn-text: 0.9375rem;
+  --lp-form-gap: 0.875rem;
+  --lp-section-gap: 1rem;
+  --lp-input-h: 2.75rem;
+  --lp-btn-h: 2.75rem;
+  --lp-icon: 1.125rem;
+  --lp-radius: 0.875rem;
+  --lp-banner-radius: 1.25rem;
+  --lp-alert-pad-y: 0.625rem;
+  --lp-alert-pad-x: 0.875rem;
+  --lp-register-gap: 0.875rem;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden !important;
+  overscroll-behavior: none;
+}
+
+.login-portal *,
+.login-portal *::before,
+.login-portal *::after {
+  box-sizing: border-box;
+}
+
+.login-portal .login-card {
+  width: 100%;
+  min-width: 0;
+  max-width: min(100%, var(--lp-card-max));
+  overflow: visible;
+}
+
+.login-portal .login-card::-webkit-scrollbar {
+  display: none;
+}
+
+.login-portal .login-brand {
+  margin-bottom: var(--lp-section-gap);
+}
+
+.login-portal .login-logo {
+  height: var(--lp-logo-h) !important;
+  width: var(--lp-logo-w) !important;
+  max-width: 100%;
+}
+
+.login-portal section,
+.login-portal .login-form-column,
+.login-portal .login-form,
+.login-portal form,
+.login-portal label,
+.login-portal a {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.login-portal input:not([type='checkbox']):not([type='radio']),
+.login-portal select,
+.login-portal textarea {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+
+.login-portal .login-form-column {
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+  max-height: 100%;
+  padding: var(--lp-pad-y) var(--lp-pad-x) !important;
+  overflow-x: clip !important;
+  overflow-y: auto !important;
+  scrollbar-width: thin;
+}
+
+.login-portal .login-mobile-banner {
+  height: var(--lp-banner-h) !important;
+  margin-bottom: var(--lp-section-gap) !important;
+  border-radius: var(--lp-banner-radius) !important;
+}
+
+.login-portal .login-mobile-banner .login-banner-eyebrow {
+  font-size: var(--lp-eyebrow) !important;
+}
+
+.login-portal .login-mobile-banner .login-banner-title {
+  font-size: calc(var(--lp-heading) * 0.85) !important;
+  line-height: 1.2;
+}
+
+.login-portal .login-heading {
+  margin-bottom: var(--lp-section-gap) !important;
+}
+
+.login-portal .login-heading h2 {
+  font-size: var(--lp-heading) !important;
+  line-height: 1.15;
+}
+
+.login-portal .login-heading > p:last-child,
+.login-portal .login-heading .login-sub {
+  font-size: var(--lp-sub) !important;
+}
+
+.login-portal .login-eyebrow {
+  font-size: var(--lp-eyebrow) !important;
+  margin-bottom: 0.35rem !important;
+}
+
+.login-portal .login-alert,
+.login-portal [role='alert'],
+.login-portal [role='status'] {
+  margin-bottom: var(--lp-section-gap) !important;
+  padding: var(--lp-alert-pad-y) var(--lp-alert-pad-x) !important;
+  font-size: var(--lp-caption) !important;
+  border-radius: var(--lp-radius) !important;
+}
+
+.login-portal .login-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lp-form-gap) !important;
+  row-gap: var(--lp-form-gap) !important;
+}
+
+.login-portal .login-form > * + * {
+  margin-top: 0 !important;
+}
+
+.login-portal .login-form label {
+  font-size: var(--lp-label) !important;
+}
+
+.login-portal .login-form input:not([type='checkbox']),
+.login-portal .login-form button[type='submit'] {
+  height: var(--lp-input-h) !important;
+  min-height: var(--lp-input-h) !important;
+  border-radius: var(--lp-radius) !important;
+  font-size: var(--lp-body) !important;
+}
+
+.login-portal .login-form button[type='submit'] {
+  height: var(--lp-btn-h) !important;
+  min-height: var(--lp-btn-h) !important;
+  font-size: var(--lp-btn-text) !important;
+}
+
+.login-portal .login-form .login-field-icon {
+  width: var(--lp-icon) !important;
+  height: var(--lp-icon) !important;
+}
+
+.login-portal .login-meta {
+  font-size: var(--lp-body) !important;
+  flex-wrap: wrap;
+  row-gap: 0.35rem;
+}
+
+.login-portal .login-meta > * {
+  min-width: 0;
+}
+
+.login-portal .login-demo-trigger {
+  margin-top: var(--lp-section-gap) !important;
+  padding-top: var(--lp-section-gap) !important;
+  font-size: var(--lp-caption) !important;
+}
+
+.login-portal .login-register {
+  margin-top: var(--lp-section-gap) !important;
+  font-size: var(--lp-caption) !important;
+}
+
+/* Register modal / form */
+.login-register-modal,
+.login-register-form {
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+}
+
+.login-register-form {
+  --lp-register-gap: 0.875rem;
+  --lp-label: 0.8125rem;
+  --lp-body: 0.875rem;
+  --lp-input-h: 2.75rem;
+  --lp-btn-h: 2.75rem;
+  --lp-btn-text: 0.9375rem;
+  --lp-radius: 0.875rem;
+}
+
+.login-register-form form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lp-register-gap);
+}
+
+.login-register-form label {
+  font-size: var(--lp-label) !important;
+}
+
+.login-register-form input:not([type='checkbox']),
+.login-register-form select,
+.login-register-form button[type='submit'] {
+  min-height: var(--lp-input-h) !important;
+  border-radius: var(--lp-radius) !important;
+  font-size: var(--lp-body) !important;
+}
+
+.login-register-form button[type='submit'] {
+  min-height: var(--lp-btn-h) !important;
+  font-size: var(--lp-btn-text) !important;
+}
+
+.login-register-form .register-grid-2,
+.login-register-form .register-grid-3 {
+  display: grid;
+  gap: var(--lp-register-gap);
+  grid-template-columns: 1fr;
+  min-width: 0;
+}
+
+.login-register-form .register-grid-2 > *,
+.login-register-form .register-grid-3 > * {
+  min-width: 0;
+}
+
+/* ---------- under 360: very narrow phones ---------- */
+@media (max-width: 359px) {
+  .login-portal {
+    --lp-pad-x: 0.75rem;
+    --lp-pad-y: 0.625rem;
+    --lp-card-max: 100%;
+    --lp-logo-h: 4.25rem;
+    --lp-logo-w: 8rem;
+    --lp-banner-h: 96px;
+    --lp-heading: 1.2rem;
+    --lp-sub: 0.7rem;
+    --lp-eyebrow: 0.5rem;
+    --lp-label: 0.7rem;
+    --lp-body: 0.75rem;
+    --lp-caption: 0.6rem;
+    --lp-btn-text: 0.8125rem;
+    --lp-form-gap: 0.5rem;
+    --lp-section-gap: 0.625rem;
+    --lp-input-h: 2.375rem;
+    --lp-btn-h: 2.375rem;
+    --lp-icon: 0.95rem;
+    --lp-radius: 0.7rem;
+    --lp-banner-radius: 0.85rem;
+  }
+}
+
+/* ---------- 320–479: compact phones (smaller) ---------- */
+@media (min-width: 320px) and (max-width: 479px) {
+  .login-portal {
+    --lp-pad-x: 0.875rem;
+    --lp-pad-y: 0.75rem;
+    --lp-card-max: 100%;
+    --lp-logo-h: 5rem;
+    --lp-logo-w: 9.5rem;
+    --lp-banner-h: clamp(110px, 34vw, 150px);
+    --lp-heading: 1.375rem;
+    --lp-sub: 0.75rem;
+    --lp-eyebrow: 0.5625rem;
+    --lp-label: 0.75rem;
+    --lp-body: 0.8125rem;
+    --lp-caption: 0.625rem;
+    --lp-btn-text: 0.875rem;
+    --lp-form-gap: 0.625rem;
+    --lp-section-gap: 0.75rem;
+    --lp-input-h: 2.5rem;
+    --lp-btn-h: 2.5rem;
+    --lp-icon: 1rem;
+    --lp-radius: 0.75rem;
+    --lp-banner-radius: 1rem;
+    --lp-alert-pad-y: 0.5rem;
+    --lp-alert-pad-x: 0.75rem;
+    --lp-register-gap: 0.625rem;
+  }
+
+  .login-register-form {
+    --lp-register-gap: 0.625rem;
+    --lp-label: 0.75rem;
+    --lp-body: 0.8125rem;
+    --lp-input-h: 2.5rem;
+    --lp-btn-h: 2.5rem;
+    --lp-btn-text: 0.875rem;
+  }
+
+  .login-register-form .register-grid-2,
+  .login-register-form .register-grid-3 {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* ---------- 480–639: large phones ---------- */
+@media (min-width: 480px) and (max-width: 639px) {
+  .login-portal {
+    --lp-pad-x: 1.25rem;
+    --lp-pad-y: 1rem;
+    --lp-logo-h: 6rem;
+    --lp-logo-w: 11.5rem;
+    --lp-banner-h: clamp(140px, 30vw, 190px);
+    --lp-heading: 1.625rem;
+    --lp-sub: 0.8125rem;
+    --lp-eyebrow: 0.625rem;
+    --lp-label: 0.8125rem;
+    --lp-body: 0.875rem;
+    --lp-caption: 0.6875rem;
+    --lp-btn-text: 0.9375rem;
+    --lp-form-gap: 0.75rem;
+    --lp-section-gap: 0.875rem;
+    --lp-input-h: 2.75rem;
+    --lp-btn-h: 2.75rem;
+    --lp-icon: 1.125rem;
+    --lp-radius: 0.875rem;
+    --lp-register-gap: 0.75rem;
+  }
+
+  .login-register-form {
+    --lp-register-gap: 0.75rem;
+    --lp-input-h: 2.75rem;
+    --lp-btn-h: 2.75rem;
+  }
+
+  .login-register-form .register-grid-2,
+  .login-register-form .register-grid-3 {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* ---------- under 640: single-column register ---------- */
+@media (max-width: 639px) {
+  .login-register-form .register-grid-2,
+  .login-register-form .register-grid-3,
+  .login-register-modal .register-grid-2,
+  .login-register-modal .register-grid-3 {
+    grid-template-columns: 1fr !important;
+  }
+
+  .login-portal .login-card,
+  .login-register-form {
+    overflow-wrap: anywhere;
+  }
+}
+
+/* ---------- 640–1023: tablet (larger) ---------- */
+@media (min-width: 640px) and (max-width: 1023px) {
+  .login-portal {
+    --lp-pad-x: 2.5rem;
+    --lp-pad-y: 1.75rem;
+    --lp-card-max: 560px;
+    --lp-logo-h: 7.5rem;
+    --lp-logo-w: 14rem;
+    --lp-banner-h: clamp(170px, 26vw, 230px);
+    --lp-heading: 2.125rem;
+    --lp-sub: 0.9375rem;
+    --lp-eyebrow: 0.6875rem;
+    --lp-label: 0.875rem;
+    --lp-body: 0.9375rem;
+    --lp-caption: 0.75rem;
+    --lp-btn-text: 1rem;
+    --lp-form-gap: 1rem;
+    --lp-section-gap: 1.125rem;
+    --lp-input-h: 3rem;
+    --lp-btn-h: 3rem;
+    --lp-icon: 1.25rem;
+    --lp-radius: 1rem;
+    --lp-banner-radius: 1.5rem;
+    --lp-register-gap: 1rem;
+  }
+
+  .login-register-form {
+    --lp-register-gap: 1rem;
+    --lp-label: 0.875rem;
+    --lp-body: 0.9375rem;
+    --lp-input-h: 3rem;
+    --lp-btn-h: 3rem;
+    --lp-btn-text: 1rem;
+  }
+
+  .login-register-form .register-grid-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .login-register-form .register-grid-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* ---------- 1024–1439: desktop split ---------- */
+@media (min-width: 1024px) and (max-width: 1439px) {
+  .login-portal {
+    --lp-pad-x: 1.75rem;
+    --lp-pad-y: 1.25rem;
+    --lp-card-max: 100%;
+    --lp-logo-h: 5rem;
+    --lp-logo-w: 7.5rem;
+    --lp-heading: 2rem;
+    --lp-sub: 0.9375rem;
+    --lp-eyebrow: 0.625rem;
+    --lp-label: 0.8125rem;
+    --lp-body: 0.875rem;
+    --lp-caption: 0.6875rem;
+    --lp-btn-text: 1rem;
+    --lp-form-gap: 0.875rem;
+    --lp-section-gap: 1rem;
+    --lp-input-h: 3rem;
+    --lp-btn-h: 3rem;
+    --lp-icon: 1.25rem;
+    --lp-radius: 0.875rem;
+    --lp-register-gap: 1rem;
+  }
+
+  .login-register-form {
+    --lp-register-gap: 1rem;
+    --lp-input-h: 2.75rem;
+    --lp-btn-h: 2.75rem;
+  }
+
+  .login-register-form .register-grid-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .login-register-form .register-grid-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* ---------- 1440–1919: wide desktop (larger type/boxes) ---------- */
+@media (min-width: 1440px) and (max-width: 1919px) {
+  .login-portal {
+    --lp-pad-x: 3.5rem;
+    --lp-pad-y: 1.5rem;
+    --lp-card-max: 460px;
+    --lp-logo-h: 5.5rem;
+    --lp-logo-w: 8.25rem;
+    --lp-heading: 2.25rem;
+    --lp-sub: 1rem;
+    --lp-eyebrow: 0.6875rem;
+    --lp-label: 0.875rem;
+    --lp-body: 0.9375rem;
+    --lp-caption: 0.75rem;
+    --lp-btn-text: 1.0625rem;
+    --lp-form-gap: 1rem;
+    --lp-section-gap: 1.125rem;
+    --lp-input-h: 3.125rem;
+    --lp-btn-h: 3.125rem;
+    --lp-icon: 1.25rem;
+    --lp-radius: 1rem;
+    --lp-register-gap: 1rem;
+  }
+
+  .login-register-form {
+    --lp-register-gap: 1rem;
+    --lp-label: 0.875rem;
+    --lp-body: 0.9375rem;
+    --lp-input-h: 3rem;
+    --lp-btn-h: 3rem;
+    --lp-btn-text: 1rem;
+  }
+
+  .login-register-form .register-grid-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .login-register-form .register-grid-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* ---------- 1920–2559: Full HD ---------- */
+@media (min-width: 1920px) and (max-width: 2559px) {
+  .login-portal {
+    --lp-pad-x: 4.5rem;
+    --lp-pad-y: 1.75rem;
+    --lp-card-max: 500px;
+    --lp-logo-h: 6rem;
+    --lp-logo-w: 9rem;
+    --lp-heading: 2.5rem;
+    --lp-sub: 1.0625rem;
+    --lp-eyebrow: 0.75rem;
+    --lp-label: 0.9375rem;
+    --lp-body: 1rem;
+    --lp-caption: 0.8125rem;
+    --lp-btn-text: 1.125rem;
+    --lp-form-gap: 1.125rem;
+    --lp-section-gap: 1.25rem;
+    --lp-input-h: 3.25rem;
+    --lp-btn-h: 3.25rem;
+    --lp-icon: 1.375rem;
+    --lp-radius: 1rem;
+    --lp-register-gap: 1.125rem;
+  }
+
+  .login-register-form {
+    --lp-register-gap: 1.125rem;
+    --lp-label: 0.9375rem;
+    --lp-body: 1rem;
+    --lp-input-h: 3.125rem;
+    --lp-btn-h: 3.125rem;
+    --lp-btn-text: 1.0625rem;
+  }
+
+  .login-register-form .register-grid-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .login-register-form .register-grid-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* ---------- 2560–3839: 2K ---------- */
+@media (min-width: 2560px) and (max-width: 3839px) {
+  .login-portal {
+    --lp-pad-x: 5rem;
+    --lp-pad-y: 2rem;
+    --lp-card-max: 620px;
+    --lp-logo-h: 7rem;
+    --lp-logo-w: 10.5rem;
+    --lp-heading: 3rem;
+    --lp-sub: 1.2rem;
+    --lp-eyebrow: 0.85rem;
+    --lp-label: 1.05rem;
+    --lp-body: 1.125rem;
+    --lp-caption: 0.95rem;
+    --lp-btn-text: 1.25rem;
+    --lp-form-gap: 1.35rem;
+    --lp-section-gap: 1.5rem;
+    --lp-input-h: 3.75rem;
+    --lp-btn-h: 3.75rem;
+    --lp-icon: 1.5rem;
+    --lp-radius: 1.15rem;
+  }
+}
+
+/* ---------- 3840+: 4K ---------- */
+@media (min-width: 3840px) {
+  .login-portal {
+    --lp-pad-x: 6rem;
+    --lp-pad-y: 2.5rem;
+    --lp-card-max: 760px;
+    --lp-logo-h: 8.5rem;
+    --lp-logo-w: 13rem;
+    --lp-heading: 3.5rem;
+    --lp-sub: 1.4rem;
+    --lp-eyebrow: 1rem;
+    --lp-label: 1.2rem;
+    --lp-body: 1.3rem;
+    --lp-caption: 1.05rem;
+    --lp-btn-text: 1.45rem;
+    --lp-form-gap: 1.6rem;
+    --lp-section-gap: 1.75rem;
+    --lp-input-h: 4.25rem;
+    --lp-btn-h: 4.25rem;
+    --lp-icon: 1.75rem;
+    --lp-radius: 1.25rem;
+  }
+}
+
+/* ---------- Short phones: keep the sign-in action reachable ---------- */
+@media (max-width: 1023px) and (max-height: 740px) {
+  .login-portal {
+    --lp-pad-y: 0.5rem;
+    --lp-section-gap: 0.5rem;
+    --lp-form-gap: 0.45rem;
+    --lp-logo-h: 3.25rem;
+    --lp-logo-w: 6.5rem;
+    --lp-banner-h: 72px;
+    --lp-heading: 1.15rem;
+    --lp-input-h: 2.25rem;
+    --lp-btn-h: 2.25rem;
+  }
+}
+
+/* ---------- Short-height desktop: shrink to fit, no scroll ---------- */
+@media (min-width: 1024px) and (max-height: 700px) {
+  .login-portal {
+    --lp-pad-y: 0.625rem;
+    --lp-section-gap: 0.625rem;
+    --lp-form-gap: 0.5rem;
+    --lp-logo-h: 3.25rem;
+    --lp-logo-w: 5rem;
+    --lp-heading: 1.5rem;
+    --lp-sub: 0.8125rem;
+    --lp-input-h: 2.5rem;
+    --lp-btn-h: 2.5rem;
+    --lp-btn-text: 0.9375rem;
+    --lp-alert-pad-y: 0.4rem;
+  }
+
+  .login-portal .login-card {
+    max-height: 100%;
+    overflow: hidden;
+  }
+
+  .login-portal .login-brand,
+  .login-portal .login-eyebrow,
+  .login-portal .login-heading > p {
+    display: none;
+  }
+}
+
+@supports (-webkit-touch-callout: none) {
+  .login-portal .login-card {
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  }
+}
+
+/* Small screens: scroll up/down and left/right instead of clipping the form */
+@media (max-width: 1023px) {
+  html:has(.login-portal),
+  body:has(.login-portal),
+  #root:has(.login-portal) {
+    height: 100%;
+    max-height: 100dvh;
+    overflow: hidden !important;
+  }
+
+  .login-portal {
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    overflow-x: scroll !important;
+    overflow-y: scroll !important;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: auto;
+    scrollbar-color: #c58a32 #f1e7d6;
+  }
+
+  .login-portal section,
+  .login-portal section > .grid,
+  .login-portal .login-form-column {
+    height: auto !important;
+    max-height: none !important;
+    min-height: min-content;
+    overflow: visible !important;
+  }
+
+  .login-portal .login-form-column {
+    align-items: stretch !important;
+    justify-content: flex-start !important;
+  }
+
+  .login-portal .login-card {
+    max-width: min(var(--lp-card-max), 100%);
+    overflow: visible !important;
+  }
+
+  .login-portal::-webkit-scrollbar {
+    display: block;
+    width: 10px;
+    height: 10px;
+  }
+}

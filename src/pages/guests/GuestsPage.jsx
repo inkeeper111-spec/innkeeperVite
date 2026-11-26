@@ -226,7 +226,7 @@ export const GuestsPage = () => {
               label="Phone Number"
               required
               value={formData.phone}
-              defaultCountry={hotel?.country}
+              defaultCountry="IN"
               onChange={(phone) => setFormData({ ...formData, phone })}
             />
             <Input

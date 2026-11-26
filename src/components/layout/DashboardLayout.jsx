@@ -5,7 +5,7 @@ import { Header } from './Header';
 import { AppFooter } from './AppFooter';
 
 export const DashboardLayout = () => {
-  const [isCollapsed, setIsCollapsed] = useState(false);
+  const [isCollapsed, setIsCollapsed] = useState(true);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
 
   return (
@@ -27,18 +27,14 @@ export const DashboardLayout = () => {
       />
 
       {/* Main Container */}
-      <div
-        className={`flex-1 flex flex-col min-w-0 transition-all duration-300 ${
-          isCollapsed ? 'min-[1100px]:ml-20' : 'min-[1100px]:ml-64'
-        }`}
-      >
+      <div className="flex min-w-0 flex-1 flex-col min-[1100px]:ml-[5.75rem]">
         <Header
           isCollapsed={isCollapsed}
           setIsCollapsed={setIsCollapsed}
           setIsMobileOpen={setIsMobileOpen}
         />
 
-        <main className="mx-auto w-full max-w-[1600px] min-w-0 flex-1 px-3 py-4 sm:px-5 sm:py-5 xl:px-8 xl:py-7">
+        <main className="app-shell-main rs-page mx-auto w-full max-w-[1600px] min-w-0 flex-1">
           <Outlet />
         </main>
         <AppFooter />

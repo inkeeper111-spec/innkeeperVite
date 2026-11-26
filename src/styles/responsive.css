@@ -1,0 +1,447 @@
+/**
+ * Nestnn app-wide responsive scale (Resilink-admin inspired).
+ * - html font-size steps → all rem-based Tailwind sizes scale with screen
+ * - --rs-* tokens for page padding, type, buttons, inputs, cards
+ * - Utility classes + automatic box scaling for common UI
+ */
+
+:root {
+  --rs-page-x: 1rem;
+  --rs-page-y: 1rem;
+  --rs-title: clamp(1.125rem, 2.4vw, 1.5rem);
+  --rs-subtitle: clamp(0.75rem, 1.6vw, 0.9rem);
+  --rs-body: clamp(0.8125rem, 1.5vw, 0.9375rem);
+  --rs-caption: clamp(0.625rem, 1.3vw, 0.75rem);
+  --rs-btn-h: 40px;
+  --rs-btn-px: 16px;
+  --rs-btn-text: 14px;
+  --rs-icon-btn: 40px;
+  --rs-input-h: clamp(2.25rem, 4vw, 2.75rem);
+  --rs-card-pad: clamp(0.875rem, 2vw, 1.25rem);
+  --rs-radius: clamp(0.625rem, 1.2vw, 0.875rem);
+  --rs-header-h: 4.25rem;
+  --rs-gap: clamp(0.75rem, 1.5vw, 1.25rem);
+}
+
+/* ---------- Breakpoint token ladders ---------- */
+@media (min-width: 320px) and (max-width: 479px) {
+  :root {
+    --rs-page-x: 0.75rem;
+    --rs-page-y: 0.75rem;
+    --rs-title: 1.125rem;
+    --rs-subtitle: 0.75rem;
+    --rs-body: 0.8125rem;
+    --rs-caption: 0.625rem;
+    --rs-btn-h: 36px;
+    --rs-btn-px: 12px;
+    --rs-btn-text: 13px;
+    --rs-icon-btn: 36px;
+    --rs-input-h: 2.5rem;
+    --rs-card-pad: 0.875rem;
+    --rs-radius: 0.75rem;
+    --rs-header-h: 3.75rem;
+    --rs-gap: 0.75rem;
+  }
+}
+
+@media (min-width: 480px) and (max-width: 639px) {
+  :root {
+    --rs-page-x: 1rem;
+    --rs-page-y: 0.875rem;
+    --rs-title: 1.25rem;
+    --rs-subtitle: 0.8125rem;
+    --rs-body: 0.875rem;
+    --rs-caption: 0.6875rem;
+    --rs-btn-h: 38px;
+    --rs-btn-px: 14px;
+    --rs-btn-text: 13.5px;
+    --rs-icon-btn: 38px;
+    --rs-input-h: 2.625rem;
+    --rs-card-pad: 1rem;
+    --rs-gap: 0.875rem;
+  }
+}
+
+@media (min-width: 640px) and (max-width: 1023px) {
+  :root {
+    --rs-page-x: 1.25rem;
+    --rs-page-y: 1.125rem;
+    --rs-title: 1.375rem;
+    --rs-subtitle: 0.875rem;
+    --rs-body: 0.9rem;
+    --rs-caption: 0.6875rem;
+    --rs-btn-h: 40px;
+    --rs-btn-px: 15px;
+    --rs-btn-text: 14px;
+    --rs-icon-btn: 40px;
+    --rs-input-h: 2.75rem;
+    --rs-card-pad: 1.125rem;
+    --rs-gap: 1rem;
+  }
+}
+
+@media (min-width: 1024px) and (max-width: 1439px) {
+  :root {
+    --rs-page-x: 1.5rem;
+    --rs-page-y: 1.25rem;
+    --rs-title: 1.5rem;
+    --rs-subtitle: 0.9rem;
+    --rs-body: 0.9375rem;
+    --rs-caption: 0.75rem;
+    --rs-btn-h: 42px;
+    --rs-btn-px: 16px;
+    --rs-btn-text: 14px;
+    --rs-icon-btn: 40px;
+    --rs-input-h: 2.75rem;
+    --rs-card-pad: 1.25rem;
+    --rs-gap: 1.125rem;
+  }
+}
+
+@media (max-width: 359px) {
+  :root {
+    --rs-page-x: 0.625rem;
+    --rs-page-y: 0.625rem;
+    --rs-title: 1rem;
+    --rs-subtitle: 0.7rem;
+    --rs-body: 0.75rem;
+    --rs-caption: 0.6rem;
+    --rs-btn-h: 34px;
+    --rs-btn-px: 10px;
+    --rs-btn-text: 12px;
+    --rs-icon-btn: 34px;
+    --rs-input-h: 2.25rem;
+    --rs-card-pad: 0.75rem;
+    --rs-header-h: 3.4rem;
+    --rs-gap: 0.625rem;
+  }
+}
+
+@media (min-width: 1440px) and (max-width: 1919px) {
+  :root {
+    --rs-page-x: 2rem;
+    --rs-page-y: 1.5rem;
+    --rs-title: 1.75rem;
+    --rs-subtitle: 1rem;
+    --rs-body: 1rem;
+    --rs-caption: 0.8125rem;
+    --rs-btn-h: 46px;
+    --rs-btn-px: 18px;
+    --rs-btn-text: 15px;
+    --rs-icon-btn: 46px;
+    --rs-input-h: 3rem;
+    --rs-card-pad: 1.4rem;
+    --rs-gap: 1.25rem;
+  }
+}
+
+@media (min-width: 1920px) and (max-width: 2559px) {
+  :root {
+    --rs-page-x: 2.5rem;
+    --rs-page-y: 1.75rem;
+    --rs-title: 2rem;
+    --rs-subtitle: 1.125rem;
+    --rs-body: 1.0625rem;
+    --rs-caption: 0.875rem;
+    --rs-btn-h: 50px;
+    --rs-btn-px: 20px;
+    --rs-btn-text: 16px;
+    --rs-icon-btn: 48px;
+    --rs-input-h: 3.15rem;
+    --rs-card-pad: 1.6rem;
+    --rs-gap: 1.5rem;
+  }
+}
+
+@media (min-width: 2560px) and (max-width: 3839px) {
+  :root {
+    --rs-page-x: 3rem;
+    --rs-page-y: 2rem;
+    --rs-title: 2.25rem;
+    --rs-subtitle: 1.25rem;
+    --rs-body: 1.2rem;
+    --rs-caption: 0.95rem;
+    --rs-btn-h: 56px;
+    --rs-btn-px: 24px;
+    --rs-btn-text: 17px;
+    --rs-icon-btn: 54px;
+    --rs-input-h: 3.4rem;
+    --rs-card-pad: 1.85rem;
+    --rs-radius: 1rem;
+    --rs-header-h: 5rem;
+    --rs-gap: 1.75rem;
+  }
+}
+
+@media (min-width: 3840px) {
+  :root {
+    --rs-page-x: 3.5rem;
+    --rs-page-y: 2.25rem;
+    --rs-title: 2.6rem;
+    --rs-subtitle: 1.4rem;
+    --rs-body: 1.35rem;
+    --rs-caption: 1.05rem;
+    --rs-btn-h: 64px;
+    --rs-btn-px: 28px;
+    --rs-btn-text: 18px;
+    --rs-icon-btn: 60px;
+    --rs-input-h: 3.75rem;
+    --rs-card-pad: 2.15rem;
+    --rs-radius: 1.15rem;
+    --rs-header-h: 5.5rem;
+    --rs-gap: 2rem;
+  }
+}
+
+/* Scale every rem-based Tailwind size with the viewport */
+html {
+  font-size: 16px;
+}
+
+@media (max-width: 359px) {
+  html {
+    font-size: 12px;
+  }
+}
+
+@media (min-width: 360px) and (max-width: 479px) {
+  html {
+    font-size: 13px;
+  }
+}
+
+@media (min-width: 480px) and (max-width: 639px) {
+  html {
+    font-size: 14px;
+  }
+}
+
+@media (min-width: 640px) and (max-width: 1023px) {
+  html {
+    font-size: 15px;
+  }
+}
+
+@media (min-width: 1440px) and (max-width: 1919px) {
+  html {
+    font-size: 17px;
+  }
+}
+
+@media (min-width: 1920px) and (max-width: 2559px) {
+  html {
+    font-size: 18px;
+  }
+}
+
+@media (min-width: 2560px) and (max-width: 3839px) {
+  html {
+    font-size: 20px;
+  }
+}
+
+@media (min-width: 3840px) {
+  html {
+    font-size: 22px;
+  }
+}
+
+/* ---------- Utility classes ---------- */
+.rs-page {
+  padding: var(--rs-page-y) var(--rs-page-x);
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: clip;
+  box-sizing: border-box;
+}
+
+.rs-title {
+  font-size: var(--rs-title) !important;
+  line-height: 1.25;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.rs-subtitle {
+  font-size: var(--rs-subtitle) !important;
+  line-height: 1.45;
+}
+
+.rs-body {
+  font-size: var(--rs-body) !important;
+  line-height: 1.5;
+}
+
+.rs-caption {
+  font-size: var(--rs-caption) !important;
+  line-height: 1.4;
+}
+
+.rs-card {
+  padding: var(--rs-card-pad);
+  border-radius: calc(var(--rs-radius) + 4px);
+}
+
+.rs-gap {
+  gap: var(--rs-gap);
+}
+
+/* App shell: main content uses responsive page padding */
+.app-shell-main {
+  padding: var(--rs-page-y) var(--rs-page-x) !important;
+}
+
+.app-shell-header {
+  min-height: var(--rs-header-h);
+  height: var(--rs-header-h);
+}
+
+/* Common page headings inside shell (without editing every page) */
+.app-shell-main h1.text-2xl,
+.app-shell-main h1.text-3xl,
+.app-shell-main h1[class*='text-2xl'],
+.app-shell-main h1[class*='text-3xl'],
+.app-shell-main .rs-page-title {
+  font-size: var(--rs-title) !important;
+  line-height: 1.25;
+}
+
+.app-shell-main > * {
+  min-width: 0;
+}
+
+/* Cards: padding scales with screen */
+.app-shell-main .rounded-xl.border.bg-white,
+.app-shell-main [class*='rounded-xl'][class*='border'][class*='bg-white'] > .p-4,
+.app-shell-main [class*='rounded-xl'][class*='border'][class*='bg-white'] > .sm\:p-5 {
+  /* keep structure; pad children via token where safe */
+}
+
+.app-shell-main .rounded-xl.border > div.p-4,
+.app-shell-main .rounded-xl.border > div.sm\:p-5,
+.app-shell-main .rounded-xl.border > div.lg\:p-6 {
+  padding: var(--rs-card-pad) !important;
+}
+
+/* Inputs / selects / textareas in app shell */
+.app-shell-main input:not([type='checkbox']):not([type='radio']):not([type='range']),
+.app-shell-main select,
+.app-shell-main textarea {
+  font-size: var(--rs-body);
+  max-width: 100%;
+  min-width: 0;
+}
+
+.app-shell-main input:not([type='checkbox']):not([type='radio']):not([type='range']):not([class*='h-']),
+.app-shell-main select:not([class*='h-']) {
+  min-height: var(--rs-input-h);
+}
+
+/* Action buttons scale (exclude icon-only squares, absolute controls, sidebar, login) */
+.app-shell-main :is(button, a):is(
+  [class~='h-9'],
+  [class~='h-10'],
+  [class~='h-11'],
+  [class~='h-12'],
+  [class~='px-4'],
+  [class~='px-5'],
+  [class~='px-6']
+):not([class~='w-7']):not([class~='w-8']):not([class~='w-9']):not([class~='w-10']):not([class~='w-11']):not([class~='w-12']):not([class*='absolute']) {
+  min-height: var(--rs-btn-h);
+  height: auto;
+  padding-left: var(--rs-btn-px);
+  padding-right: var(--rs-btn-px);
+  font-size: var(--rs-btn-text);
+}
+
+.app-shell-main :is(button, a):is(
+  .h-8.w-8,
+  .h-9.w-9,
+  .h-10.w-10,
+  .h-11.w-11,
+  .h-12.w-12
+) {
+  width: var(--rs-icon-btn);
+  height: var(--rs-icon-btn);
+  min-width: var(--rs-icon-btn);
+  min-height: var(--rs-icon-btn);
+  padding: 0;
+}
+
+/* Fixed pixel type used across pages / dialogs — tame on small screens */
+@media (max-width: 767px) {
+  .app-shell-main .text-4xl,
+  .fixed.inset-0 .text-4xl {
+    font-size: 1.45rem !important;
+    line-height: 1.25;
+  }
+
+  .app-shell-main .text-3xl,
+  .fixed.inset-0 .text-3xl {
+    font-size: 1.28rem !important;
+    line-height: 1.3;
+  }
+
+  .app-shell-main .text-2xl,
+  .fixed.inset-0 .text-2xl {
+    font-size: 1.15rem !important;
+    line-height: 1.3;
+  }
+
+  .app-shell-main .text-xl,
+  .fixed.inset-0 .text-xl {
+    font-size: 1.05rem !important;
+  }
+
+  .app-shell-main .text-lg,
+  .fixed.inset-0 .text-lg {
+    font-size: 0.98rem !important;
+  }
+
+  .app-shell-main,
+  .fixed.inset-0 {
+    overflow-wrap: anywhere;
+  }
+
+  .app-shell-main img,
+  .app-shell-main video,
+  .app-shell-main canvas,
+  .app-shell-main svg {
+    max-width: 100%;
+  }
+
+  .app-shell-main .grid {
+    min-width: 0;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  .app-shell-main .text-4xl,
+  .fixed.inset-0 .text-4xl {
+    font-size: 1.7rem !important;
+  }
+
+  .app-shell-main .text-3xl,
+  .fixed.inset-0 .text-3xl {
+    font-size: 1.45rem !important;
+  }
+}
+
+/* Dense toolbars / filter rows wrap cleanly on phones */
+@media (max-width: 639px) {
+  .app-shell-main .flex.flex-wrap,
+  .app-shell-main .flex.items-center.justify-between {
+    row-gap: 0.65rem;
+  }
+
+  .app-shell-header {
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
+  }
+}
+
+/* Don't let app rem scaling fight the dedicated login portal file */
+.login-portal {
+  /* loginResponsive.css owns this surface */
+}

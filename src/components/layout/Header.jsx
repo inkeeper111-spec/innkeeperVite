@@ -129,21 +129,15 @@ export const Header = ({ isCollapsed, setIsCollapsed, setIsMobileOpen }) => {
   };
 
   return (
-    <header className="sticky top-0 z-20 flex h-[4.25rem] min-w-0 items-center justify-between gap-3 border-b border-orvelle-border/70 bg-white/90 px-4 shadow-[0_4px_18px_rgba(59,36,26,0.035)] backdrop-blur-xl sm:px-5 lg:px-6">
+    <header className="app-shell-header sticky top-0 z-20 flex min-w-0 items-center justify-between gap-3 border-b border-orvelle-border/70 bg-white/90 px-4 shadow-[0_4px_18px_rgba(59,36,26,0.035)] backdrop-blur-xl sm:px-5 lg:px-6">
       {/* Left controls */}
       <div className="flex min-w-0 items-center gap-3 sm:gap-4">
         <button
-          onClick={() => {
-            if (window.matchMedia('(min-width: 1100px)').matches) {
-              setIsCollapsed(!isCollapsed);
-            } else {
-              setIsMobileOpen(true);
-            }
-          }}
-          className="rounded-xl border border-orvelle-border/70 bg-white p-2 text-orvelle-muted shadow-sm transition-colors hover:bg-orvelle-cream hover:text-orvelle-primary"
-          aria-label="Toggle sidebar"
-          aria-expanded={window.matchMedia('(min-width: 1100px)').matches ? !isCollapsed : undefined}
-          title="Toggle Sidebar"
+          type="button"
+          onClick={() => setIsMobileOpen(true)}
+          className="rounded-xl border border-orvelle-border/70 bg-white p-2 text-orvelle-muted shadow-sm transition-colors hover:bg-orvelle-cream hover:text-orvelle-primary min-[1100px]:hidden"
+          aria-label="Open navigation"
+          title="Open navigation"
         >
           <Menu className="w-5 h-5" />
         </button>

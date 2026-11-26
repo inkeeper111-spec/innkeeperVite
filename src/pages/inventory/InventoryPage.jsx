@@ -242,6 +242,8 @@ export const InventoryPage = () => {
   });
   const [receiptBatches, setReceiptBatches] = useState([]);
   const [receiptBatchesLoading, setReceiptBatchesLoading] = useState(false);
+  const [editingReceiptMovementId, setEditingReceiptMovementId] = useState(null);
+  const [editingReceiptBatchId, setEditingReceiptBatchId] = useState(null);
   const [verificationBatches, setVerificationBatches] = useState([]);
   const [verificationBalances, setVerificationBalances] = useState([]);
   const [verificationLocations, setVerificationLocations] = useState([]);
@@ -751,6 +753,113 @@ export const InventoryPage = () => {
     };
   }, [isVerificationOpen, verificationForm.itemId, storageLocations]);
 
+  const resetReceiptFormFields = (overrides = {}) => {
+    setItemForm((current) => ({
+      ...current,
+      unit: '',
+      quantity: '',
+      existingStockDeduction: '0',
+      existingStockDeductionUnit: '',
+      hasWastage: 'no',
+      wastageQuantity: '',
+      wastageUnit: '',
+      wastageReason: '',
+      purchasePrice: '',
+      vendorId: '',
+      expiryDate: '',
+      notes: '',
+      ...overrides
+    }));
+  };
+
+  const clearReceiptEditing = () => {
+    setEditingReceiptMovementId(null);
+    setEditingReceiptBatchId(null);
+  };
+
+  const cancelReceiptEditing = () => {
+    const material = items.find((item) => item._id === itemForm.itemId);
+    const purchaseUnits = rawMaterialPurchaseUnits(material);
+    const defaultUnit = purchaseUnits.find((unit) => unit.isDefault) || purchaseUnits[0];
+    clearReceiptEditing();
+    resetReceiptFormFields({
+      itemId: itemForm.itemId,
+      department: itemForm.department,
+      unit: defaultUnit?.symbol || '',
+      existingStockDeductionUnit: material?.baseUnit || material?.unit || '',
+      wastageUnit: material?.baseUnit || material?.unit || defaultUnit?.symbol || '',
+      location: material?.location || itemForm.location || 'Main Store',
+      locationId: String(
+        material?.locationId?._id || material?.locationId || itemForm.locationId
+        || storageLocationIdForName(material?.location)
+      )
+    });
+  };
+
+  const handleEditReceiptBatch = (batch) => {
+    if (!batch?.receiptMovementId) {
+      showApiErrorToast(
+        { response: { data: { message: 'Cannot edit: receipt movement not found' } } },
+        'Cannot edit: receipt movement not found'
+      );
+      return;
+    }
+    const purchaseQuantity = batch.purchaseQuantity != null && Number(batch.purchaseQuantity) > 0
+      ? Number(batch.purchaseQuantity)
+      : Number(batch.quantity) || '';
+    const purchasePrice = batch.purchaseUnitCost != null && Number.isFinite(Number(batch.purchaseUnitCost))
+      ? Number(batch.purchaseUnitCost)
+      : (
+        batch.purchaseAmount != null && purchaseQuantity
+          ? Number(batch.purchaseAmount) / Number(purchaseQuantity)
+          : ''
+      );
+    const expiryDate = batch.expiryDate
+      ? new Date(batch.expiryDate).toISOString().slice(0, 10)
+      : '';
+    setEditingReceiptMovementId(String(batch.receiptMovementId));
+    setEditingReceiptBatchId(String(batch._id));
+    setItemForm((current) => ({
+      ...current,
+      quantity: purchaseQuantity === '' ? '' : String(purchaseQuantity),
+      unit: batch.purchaseUnit || current.unit,
+      purchasePrice: purchasePrice === '' ? '' : String(purchasePrice),
+      vendorId: String(batch.vendorId?._id || batch.vendorId || ''),
+      expiryDate,
+      location: batch.location || current.location || 'Main Store',
+      locationId: String(
+        batch.locationId?._id || batch.locationId || current.locationId
+        || storageLocationIdForName(batch.location)
+      ),
+      notes: batch.notes || '',
+      existingStockDeduction: '0',
+      hasWastage: 'no',
+      wastageQuantity: '',
+      wastageReason: ''
+    }));
+    window.requestAnimationFrame?.(() => {
+      document.getElementById('receipt-purchased-quantity')?.focus();
+    });
+  };
+
+  const reloadReceiptBatches = async (itemId, locationId) => {
+    if (!itemId) {
+      setReceiptBatches([]);
+      return;
+    }
+    setReceiptBatchesLoading(true);
+    try {
+      const { data } = await api.get('/inventory/batches', {
+        params: { itemId, locationId }
+      });
+      setReceiptBatches(data.data || []);
+    } catch (error) {
+      showApiErrorToast(error, 'Could not load batch history');
+    } finally {
+      setReceiptBatchesLoading(false);
+    }
+  };
+
   const handleCreateItem = async (e) => {
     e.preventDefault();
     try {
@@ -784,6 +893,40 @@ export const InventoryPage = () => {
         expiryDate: itemForm.expiryDate || null,
         notes: itemForm.notes
       };
+
+      if (editingReceiptMovementId) {
+        const res = await api.patch(`/inventory/movements/${editingReceiptMovementId}`, {
+          inPlace: true,
+          quantity: purchaseQuantity,
+          unit: selectedPurchaseUnit.symbol,
+          purchaseUnitPrice: purchasePrice,
+          vendorId: itemForm.vendorId || null,
+          location: itemForm.location || 'Main Store',
+          locationId: itemForm.locationId,
+          department: itemForm.department,
+          expiryDate: itemForm.expiryDate || null,
+          notes: itemForm.notes,
+          idempotencyKey: globalThis.crypto?.randomUUID?.() || `receipt-edit-${editingReceiptMovementId}-${Date.now()}`
+        });
+        if (res.data.success) {
+          clearReceiptEditing();
+          resetReceiptFormFields({
+            itemId: selectedMaterial._id,
+            department: itemForm.department,
+            unit: selectedPurchaseUnit.symbol,
+            existingStockDeductionUnit: selectedMaterial.baseUnit || selectedMaterial.unit || '',
+            wastageUnit: selectedMaterial.baseUnit || selectedMaterial.unit || selectedPurchaseUnit.symbol,
+            location: itemForm.location || selectedMaterial.location || 'Main Store',
+            locationId: itemForm.locationId
+          });
+          setMessage('Receipt updated.');
+          await reloadReceiptBatches(selectedMaterial._id, itemForm.locationId);
+          fetchInventory();
+          setTimeout(() => setMessage(''), 3000);
+        }
+        return;
+      }
+
       const previousAvailableQuantity = receiptBatches.reduce(
         (total, batch) => total + Math.max(0, Number(batch.remainingQuantity) || 0), 0
       );
@@ -832,6 +975,7 @@ export const InventoryPage = () => {
       if (res.data.success) {
         const batchNumber = res.data.data?.movement?.batchNumber;
         setIsAddItemOpen(false);
+        clearReceiptEditing();
         setMessage(`${selectedMaterial.name} stock added${batchNumber ? ` as batch ${batchNumber}` : ''}${existingStockDeduction ? `; ${formatReceiptQuantity(existingStockDeduction)} ${receiptBaseUnit} existing stock deducted` : ''}${wastageBaseQuantity ? `; ${formatReceiptQuantity(wastageBaseQuantity)} ${receiptBaseUnit} wastage recorded` : ''}.`);
         setItemForm({
           itemId: '',
@@ -855,7 +999,9 @@ export const InventoryPage = () => {
         setTimeout(() => setMessage(''), 3000);
       }
     } catch (err) {
-      showApiErrorToast(err, 'Failed to receive raw material stock');
+      showApiErrorToast(err, editingReceiptMovementId
+        ? 'Failed to update raw material receipt'
+        : 'Failed to receive raw material stock');
     }
   };
 
@@ -2458,7 +2604,16 @@ export const InventoryPage = () => {
               <Button className="w-full sm:w-auto" variant="outline" size="sm" icon={Truck} onClick={() => setIsAddVendorOpen(true)}>
                 Add Vendor
               </Button>
-              <Button className="w-full sm:w-auto" variant="primary" size="sm" icon={PlusCircle} onClick={() => setIsAddItemOpen(true)}>
+              <Button
+                className="w-full sm:w-auto"
+                variant="primary"
+                size="sm"
+                icon={PlusCircle}
+                onClick={() => {
+                  clearReceiptEditing();
+                  setIsAddItemOpen(true);
+                }}
+              >
                 Receive Raw Material
               </Button>
             </>
@@ -4934,15 +5089,22 @@ export const InventoryPage = () => {
       {/* Add Item Modal */}
       <Modal
         isOpen={isAddItemOpen}
-        onClose={() => setIsAddItemOpen(false)}
+        onClose={() => {
+          clearReceiptEditing();
+          setIsAddItemOpen(false);
+        }}
         closeOnEscape={!isAddVendorOpen}
-        title="Add Raw Material Stock"
-        subtitle="Receive stock against an existing raw material"
+        title={editingReceiptMovementId ? 'Edit Raw Material Receipt' : 'Add Raw Material Stock'}
+        subtitle={editingReceiptMovementId
+          ? 'Correct quantity, price, or details on an unused receipt without creating a new batch'
+          : 'Receive stock against an existing raw material'}
         maxWidth="max-w-4xl"
       >
         <form onSubmit={handleCreateItem} className="space-y-4">
           <p className="rounded-lg bg-[#faf7f0] p-3 text-xs leading-relaxed text-slate-700">
-            Select the material and purchase unit first. Enter the quantity and price per purchase unit; stock and cost are converted to the material's base unit. Earlier batches can be deducted and wastage recorded as part of this receipt.
+            {editingReceiptMovementId
+              ? 'Update the purchased quantity, unit, price, vendor, location, or notes. Changes apply to the existing batch and receipt movement only when that stock is still unused.'
+              : 'Select the material and purchase unit first. Enter the quantity and price per purchase unit; stock and cost are converted to the material\'s base unit. Earlier batches can be deducted and wastage recorded as part of this receipt.'}
           </p>
           <Select
             label="Raw material"
@@ -4950,11 +5112,13 @@ export const InventoryPage = () => {
             searchable
             searchPlaceholder="Search raw materials..."
             required
+            disabled={Boolean(editingReceiptMovementId)}
             value={itemForm.itemId}
             onChange={(event) => {
               const material = rawMaterialsForReceipt.find((item) => item._id === event.target.value);
               const purchaseUnits = rawMaterialPurchaseUnits(material);
               const defaultUnit = purchaseUnits.find((unit) => unit.isDefault) || purchaseUnits[0];
+              clearReceiptEditing();
               setItemForm({
                 ...itemForm,
                 itemId: event.target.value,
@@ -5025,15 +5189,36 @@ export const InventoryPage = () => {
                   <p className="text-sm text-slate-500">Loading batch history…</p>
                 ) : receiptBatches.length === 0 ? (
                   <p className="text-sm text-slate-500">No batches have been received for this material yet.</p>
-                ) : receiptBatches.map((batch) => (
-                  <div key={batch._id} className="rounded-md bg-slate-50 p-3 text-sm">
+                ) : receiptBatches.map((batch) => {
+                  const batchUnused = batch.status === 'open'
+                    && Math.abs(Number(batch.remainingQuantity) - Number(batch.quantity)) <= 1e-6;
+                  const isEditingThisBatch = editingReceiptBatchId === String(batch._id);
+                  return (
+                  <div
+                    key={batch._id}
+                    className={`rounded-md p-3 text-sm ${isEditingThisBatch ? 'bg-sky-50 ring-1 ring-sky-200' : 'bg-slate-50'}`}
+                  >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <strong className="text-slate-800">{batch.batchNumber || 'Unnumbered batch'}</strong>
-                      <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                        batch.status === 'open' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'
-                      }`}>
-                        {batch.status === 'open' ? 'Open' : 'Exhausted'}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+                          batch.status === 'open' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'
+                        }`}>
+                          {batch.status === 'open' ? 'Open' : 'Exhausted'}
+                        </span>
+                        {canManageInventory && batchUnused && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            icon={Pencil}
+                            className="!h-8 !px-2"
+                            onClick={() => handleEditReceiptBatch(batch)}
+                          >
+                            Edit
+                          </Button>
+                        )}
+                      </div>
                     </div>
                     <p className="mt-1 text-slate-600">
                       Received {new Intl.NumberFormat(undefined, { maximumFractionDigits: 8 }).format(batch.quantity)} {receiptBaseUnit}
@@ -5049,14 +5234,15 @@ export const InventoryPage = () => {
                       {batch.vendorId?.name && ` · ${batch.vendorId.name}`}
                     </p>
                   </div>
-                ))}
+                  );
+                })}
                 <p className="text-xs text-slate-500">
                   Stock is issued from the oldest open batch first within each location. A batch is exhausted automatically when its remaining quantity reaches zero; receiving new stock does not close an older batch.
                 </p>
               </div>
             </details>
           )}
-          {selectedRawMaterialForReceipt && receiptPreviousAvailable > 0 && (
+          {selectedRawMaterialForReceipt && !editingReceiptMovementId && receiptPreviousAvailable > 0 && (
             <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-3">
               <p className="text-sm text-amber-900">
                 <strong>{formatReceiptQuantity(receiptPreviousAvailable)} {receiptBaseUnit}</strong> is recorded in earlier batches at this location.
@@ -5092,7 +5278,7 @@ export const InventoryPage = () => {
               </p>
             </div>
           )}
-          {selectedRawMaterialForReceipt && !receiptBatchesLoading && receiptBatches.length > 0 && (
+          {selectedRawMaterialForReceipt && !editingReceiptMovementId && !receiptBatchesLoading && receiptBatches.length > 0 && (
             <div className="space-y-3 rounded-lg border border-slate-200 p-3">
               <Select
                 label="Is there any wastage in the remaining stock?"
@@ -5159,6 +5345,7 @@ export const InventoryPage = () => {
           )}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <Input
+              id="receipt-purchased-quantity"
               label="Purchased quantity"
               info="Enter the amount received in the selected configured purchase unit for this raw material."
               type="number"
@@ -5196,7 +5383,7 @@ export const InventoryPage = () => {
               {itemForm.quantity && ` · Stock added: ${new Intl.NumberFormat(undefined, { maximumFractionDigits: 8 }).format(Number(itemForm.quantity) * selectedReceiptPurchaseUnit.factor)} ${receiptBaseUnit}`}
             </p>
           )}
-          {selectedRawMaterialForReceipt && receiptBaseUnitConfigured && (
+          {selectedRawMaterialForReceipt && receiptBaseUnitConfigured && !editingReceiptMovementId && (
             <div className="space-y-1 rounded-lg border border-sky-200 bg-sky-50 p-3 text-sm text-sky-950">
               <p className="font-semibold">Stock calculation preview ({receiptBaseUnit})</p>
               <p>Previous available: {formatReceiptQuantity(receiptPreviousAvailable)}</p>
@@ -5209,6 +5396,15 @@ export const InventoryPage = () => {
               </p>
               {receiptWastageBaseQuantity > receiptWastageAvailableQuantity && (
                 <p className="font-medium text-rose-700">Wastage cannot exceed the eligible stock. Earlier batches are only included when an existing-stock deduction is entered.</p>
+              )}
+            </div>
+          )}
+          {selectedRawMaterialForReceipt && receiptBaseUnitConfigured && editingReceiptMovementId && selectedReceiptPurchaseUnit && (
+            <div className="space-y-1 rounded-lg border border-sky-200 bg-sky-50 p-3 text-sm text-sky-950">
+              <p className="font-semibold">Updated receipt preview ({receiptBaseUnit})</p>
+              <p>Corrected stock on this batch: {formatReceiptQuantity(receiptNewBaseQuantity)} {receiptBaseUnit}</p>
+              {itemForm.purchasePrice !== '' && Number.isFinite(receiptBasePrice) && (
+                <p>Base-unit cost: {currencySymbol}{new Intl.NumberFormat(undefined, { maximumFractionDigits: 6 }).format(receiptBasePrice)} per {receiptBaseUnit}</p>
               )}
             </div>
           )}
@@ -5278,16 +5474,32 @@ export const InventoryPage = () => {
             onChange={(event) => setItemForm({ ...itemForm, notes: event.target.value })}
           />
           <div className="flex flex-col-reverse gap-3 pt-3 sm:flex-row sm:justify-end">
-            <Button className="w-full sm:w-auto" variant="secondary" type="button" onClick={() => setIsAddItemOpen(false)}>
-              Cancel
-            </Button>
+            {editingReceiptMovementId ? (
+              <Button className="w-full sm:w-auto" variant="secondary" type="button" onClick={cancelReceiptEditing}>
+                Cancel edit
+              </Button>
+            ) : (
+              <Button
+                className="w-full sm:w-auto"
+                variant="secondary"
+                type="button"
+                onClick={() => {
+                  clearReceiptEditing();
+                  setIsAddItemOpen(false);
+                }}
+              >
+                Cancel
+              </Button>
+            )}
             <Button
               className="w-full sm:w-auto"
               variant="primary"
               type="submit"
               disabled={!rawMaterialsForReceipt.length || !receiptBaseUnitConfigured || !receiptPurchaseUnits.length || receiptBatchesLoading}
             >
-              {receiptBatchesLoading ? 'Checking previous stock…' : 'Receive Stock'}
+              {receiptBatchesLoading
+                ? 'Checking previous stock…'
+                : (editingReceiptMovementId ? 'Update Stock' : 'Receive Stock')}
             </Button>
           </div>
         </form>
@@ -5639,7 +5851,7 @@ export const InventoryPage = () => {
             label="Phone"
             required
             value={vendorForm.phone}
-            defaultCountry={hotel?.country}
+            defaultCountry="IN"
             onChange={(phone) => setVendorForm({ ...vendorForm, phone })}
           />
           <Input label="Email" type="email" value={vendorForm.email} onChange={(e) => setVendorForm({ ...vendorForm, email: e.target.value })} />

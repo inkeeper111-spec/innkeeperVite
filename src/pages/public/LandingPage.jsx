@@ -495,7 +495,7 @@ export const LandingPage = () => {
                 label="Phone Number"
                 required
                 value={guestForm.phone}
-                defaultCountry={hotel?.country}
+                defaultCountry="IN"
                 onChange={(phone) => setGuestForm({ ...guestForm, phone })}
               />
             </div>
