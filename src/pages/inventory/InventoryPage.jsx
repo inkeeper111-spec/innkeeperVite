@@ -2437,7 +2437,7 @@ export const InventoryPage = () => {
         <div className="mb-3">
           <h4 className="text-sm font-semibold text-orvelle-primary">Ingredient batch breakdown</h4>
           <p className="mt-1 text-xs text-orvelle-muted">
-            Estimated issue from {recipeBatchDetails?.location || recipe.location || 'the recipe location'} using current stock and batch order. Actual allocations may change before production.
+            Estimated issue uses batches at {recipeBatchDetails?.location || recipe.location || 'the recipe location'} first, then older batches in other locations. Actual allocations may change before production.
           </p>
         </div>
         {recipeBatchDetailsLoading ? (
@@ -2492,11 +2492,10 @@ export const InventoryPage = () => {
                             <td className="px-2 py-2 font-medium text-slate-700">
                               {allocation.batchNumber || 'Unnumbered batch'}
                               <p className="font-normal text-slate-400">
-                                {allocation.expiryDate
-                                  ? `Expires ${dayjs(allocation.expiryDate).format('MMM D, YYYY')}`
-                                  : allocation.receivedAt
-                                    ? `Received ${dayjs(allocation.receivedAt).format('MMM D, YYYY')}`
-                                    : 'Expiry not recorded'}
+                                {allocation.location || 'Location not recorded'}
+                                {allocation.receivedAt
+                                  ? ` · Received ${dayjs(allocation.receivedAt).format('MMM D, YYYY h:mm A')}`
+                                  : ''}
                               </p>
                             </td>
                             <td className="px-2 py-2">{formatDetailQuantity(allocation.quantityUsed, ingredient.baseUnit)}</td>

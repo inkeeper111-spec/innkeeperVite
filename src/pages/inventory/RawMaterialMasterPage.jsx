@@ -15,6 +15,28 @@ import { getUnitConversionFactor, isPackageUnit, supportedUnitConversionFactorTo
 import { useStorageLocations } from './useStorageLocations';
 import dayjs from 'dayjs';
 
+const formatStockNumber = (value) => new Intl.NumberFormat(undefined, {
+  maximumFractionDigits: 4
+}).format(Number(value) || 0);
+
+const kgFactorForBatch = (batch) => {
+  if (String(batch.purchaseUnit || '').trim().toLowerCase() !== 'kg') return 0;
+  const storedFactor = Number(batch.purchaseConversionFactor);
+  if (Number.isFinite(storedFactor) && storedFactor > 0) return storedFactor;
+  const purchaseQuantity = Number(batch.purchaseQuantity);
+  const receivedBase = Number(batch.quantity) || 0;
+  if (Number.isFinite(purchaseQuantity) && purchaseQuantity > 0 && receivedBase > 0) {
+    return receivedBase / purchaseQuantity;
+  }
+  return 0;
+};
+
+const formatBatchQuantity = (batch, baseQuantity, baseSymbol) => {
+  const kgFactor = kgFactorForBatch(batch);
+  if (kgFactor > 0) return `${formatStockNumber(baseQuantity / kgFactor)} kg`;
+  return `${formatStockNumber(baseQuantity)} ${baseSymbol || 'g'}`;
+};
+
 const EMPTY_CATEGORY = { name: '', description: '', isActive: true };
 const EMPTY_SUBCATEGORY = { categoryId: '', name: '', isActive: true };
 const EMPTY_MATERIAL = {
@@ -767,7 +789,9 @@ export const RawMaterialMasterPage = () => {
                                       {batches.length} {batches.length === 1 ? 'batch' : 'batches'}
                                     </span>
                                     <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800">
-                                      {new Intl.NumberFormat(undefined, { maximumFractionDigits: 4 }).format(remainingQuantity)} {base?.symbol || 'units'} remaining
+                                      {batches.every((batch) => kgFactorForBatch(batch) > 0)
+                                        ? `${formatStockNumber(batches.reduce((total, batch) => total + ((Number(batch.remainingQuantity) || 0) / kgFactorForBatch(batch)), 0))} kg remaining`
+                                        : `${formatStockNumber(remainingQuantity)} ${base?.symbol || 'g'} remaining`}
                                     </span>
                                   </>
                                 )}
@@ -792,33 +816,49 @@ export const RawMaterialMasterPage = () => {
                           </div>
                         ) : batches.length ? (
                           <div className="overflow-x-auto rounded-xl border border-[#eee5d8] bg-white/80">
-                            <PaginatedTable tableClassName="w-full min-w-[600px] text-left text-sm">
+                            <PaginatedTable tableClassName="w-full min-w-[760px] text-left text-sm">
                               <thead>
                                 <tr className="border-b border-slate-200 text-xs uppercase text-slate-400">
                                   <th className="pb-2 pr-3">Batch number</th>
-                                  <th className="pb-2 pr-3">Remaining / received</th>
-                                  <th className="pb-2 pr-3">Expiry</th>
+                                  <th className="pb-2 pr-3">Received at</th>
+                                  <th className="pb-2 pr-3">Received</th>
+                                  <th className="pb-2 pr-3">Used (FIFO)</th>
+                                  <th className="pb-2 pr-3">Remaining</th>
                                   <th className="pb-2">Location</th>
                                 </tr>
                               </thead>
                               <tbody className="divide-y divide-slate-200">
-                                {batches.map((batch) => (
-                                  <tr key={batch._id} className="hover:bg-amber-50/40">
-                                    <td className="py-2 pr-3 font-medium text-slate-800">{batch.batchNumber || '—'}</td>
-                                    <td className="py-2 pr-3 text-slate-700">
-                                      <span className="font-semibold text-slate-900">
-                                        {new Intl.NumberFormat(undefined, { maximumFractionDigits: 4 }).format(Number(batch.remainingQuantity) || 0)} {base?.symbol || ''}
-                                      </span>
-                                      <span className="block text-xs text-slate-500">
-                                        Received {new Intl.NumberFormat(undefined, { maximumFractionDigits: 4 }).format(Number(batch.quantity) || 0)} {base?.symbol || ''}
-                                      </span>
-                                    </td>
-                                    <td className="py-2 pr-3 text-slate-700">
-                                      {batch.expiryDate && dayjs(batch.expiryDate).isValid() ? dayjs(batch.expiryDate).format('MMM D, YYYY') : 'No expiry'}
-                                    </td>
-                                    <td className="py-2 text-slate-700">{batch.location || '—'}</td>
-                                  </tr>
-                                ))}
+                                {batches.map((batch) => {
+                                  const received = Number(batch.quantity) || 0;
+                                  const remaining = Number(batch.remainingQuantity) || 0;
+                                  const used = Math.max(0, received - remaining);
+                                  const receivedAt = batch.receivedAt || batch.createdAt;
+                                  const unitSymbol = base?.symbol || 'g';
+                                  return (
+                                    <tr key={batch._id} className="hover:bg-amber-50/40">
+                                      <td className="py-2 pr-3 font-medium text-slate-800">{batch.batchNumber || '—'}</td>
+                                      <td className="py-2 pr-3 whitespace-nowrap text-slate-700">
+                                        {receivedAt && dayjs(receivedAt).isValid()
+                                          ? dayjs(receivedAt).format('MMM D, YYYY h:mm A')
+                                          : '—'}
+                                      </td>
+                                      <td className="py-2 pr-3 text-slate-700">{formatBatchQuantity(batch, received, unitSymbol)}</td>
+                                      <td className="py-2 pr-3 text-slate-700">
+                                        <span className="font-medium text-slate-900">{formatBatchQuantity(batch, used, unitSymbol)}</span>
+                                        {(batch.usages || []).map((usage, index) => (
+                                          <span key={`${usage.deductedAt || 'used'}-${index}`} className="mt-1 block text-xs leading-4 text-slate-500">
+                                            {usage.menuName || 'Used'}
+                                            {usage.deductedAt && dayjs(usage.deductedAt).isValid()
+                                              ? ` · ${dayjs(usage.deductedAt).format('MMM D, YYYY h:mm A')}`
+                                              : ''}
+                                          </span>
+                                        ))}
+                                      </td>
+                                      <td className="py-2 pr-3 font-semibold text-slate-900">{formatBatchQuantity(batch, remaining, unitSymbol)}</td>
+                                      <td className="py-2 text-slate-700">{batch.location || '—'}</td>
+                                    </tr>
+                                  );
+                                })}
                               </tbody>
                             </PaginatedTable>
                           </div>
