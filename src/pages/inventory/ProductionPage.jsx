@@ -5,6 +5,7 @@ import {
   ArrowRightLeft,
   ClipboardList,
   CookingPot,
+  Info,
   Pencil,
   Plus,
   RefreshCw,
@@ -32,6 +33,81 @@ const createRequestKey = () => globalThis.crypto?.randomUUID?.()
 const numeric = (value) => Number.isFinite(Number(value)) ? Number(value) : 0;
 const currency = (value, formatCurrency) => formatCurrency(numeric(value));
 const quantity = (value) => Number(numeric(value).toFixed(3));
+const countLabel = (value) => numeric(value).toLocaleString(undefined, { maximumFractionDigits: 2 });
+
+const RecipeCostDetail = ({ recipe, formatCurrency }) => {
+  const yieldQty = Number(recipe.expectedProductionYield);
+  const validYield = Number.isFinite(yieldQty) && yieldQty > 0;
+  const lossPercent = Number(recipe.expectedPreparationLossPercent) || 0;
+  const lostQty = recipe.expectedPreparationLossQuantity != null
+    ? Number(recipe.expectedPreparationLossQuantity)
+    : (validYield ? yieldQty * lossPercent / 100 : null);
+  const usableQty = recipe.expectedUsableQuantity != null
+    ? Number(recipe.expectedUsableQuantity)
+    : (validYield && lostQty != null ? yieldQty - lostQty : null);
+  const total = recipe.totalRecipeCost;
+  const perServing = recipe.costPerServing;
+  const price = recipe.sellingPrice;
+  const profit = recipe.estimatedGrossProfit;
+  const foodCost = recipe.foodCostPercent;
+  const money = (value) => value == null || !Number.isFinite(Number(value))
+    ? 'Cost pending'
+    : formatCurrency(Number(value));
+  const rows = [
+    {
+      label: 'Total recipe cost',
+      detail: 'Each required ingredient is quantity × conversion to the base unit × base unit cost. Optional ingredients are left out. The base unit cost is the average cost of remaining batches, or the purchase price divided by its conversion when no batch cost exists.',
+      formula: money(total)
+    },
+    {
+      label: 'Usable servings',
+      detail: 'Expected yield minus the preparation loss. Cost per serving uses this quantity, not the serving size label.',
+      formula: validYield && lostQty != null && usableQty != null
+        ? `${countLabel(yieldQty)} − (${countLabel(yieldQty)} × ${countLabel(lossPercent)}%) = ${countLabel(yieldQty)} − ${countLabel(lostQty)} = ${countLabel(usableQty)}`
+        : 'Yield is not set.'
+    },
+    {
+      label: 'Cost / serving',
+      detail: 'Total recipe cost divided by usable servings, rounded to the nearest cent.',
+      formula: total != null && usableQty > 0
+        ? `${money(total)} ÷ ${countLabel(usableQty)} = ${money(perServing)}`
+        : money(perServing)
+    },
+    {
+      label: 'Selling price / serving',
+      detail: 'The menu item selling price.',
+      formula: price == null ? 'No selling price is set.' : money(price)
+    },
+    {
+      label: 'Estimated gross profit / serving',
+      detail: 'Selling price minus cost per serving.',
+      formula: price != null && perServing != null
+        ? `${money(price)} − ${money(perServing)} = ${money(profit)}`
+        : money(profit)
+    },
+    {
+      label: 'Food cost',
+      detail: 'Cost per serving divided by the selling price.',
+      formula: perServing != null && price > 0
+        ? `${money(perServing)} ÷ ${money(price)} × 100 = ${numeric(foodCost).toFixed(1)}%`
+        : 'Food cost needs a cost per serving and a selling price.'
+    }
+  ];
+
+  return (
+    <div className="space-y-3 rounded-lg bg-[#faf7f0] p-3 text-xs leading-5 text-slate-700">
+      <p className="font-semibold text-slate-900">How these amounts are calculated</p>
+      {rows.map((row) => (
+        <div key={row.label}>
+          <p className="font-semibold text-slate-900">{row.label}</p>
+          <p>{row.detail}</p>
+          <p className="font-medium text-slate-900">{row.formula}</p>
+        </div>
+      ))}
+      <p>Production portions do not change this estimate. These amounts are for the recipe yield shown above.</p>
+    </div>
+  );
+};
 
 export const ProductionPage = () => {
   const navigate = useNavigate();
@@ -69,6 +145,7 @@ export const ProductionPage = () => {
   const [priceBatch, setPriceBatch] = useState(null);
   const [priceForm, setPriceForm] = useState({ acPrice: '', nonAcPrice: '' });
   const [savingPrice, setSavingPrice] = useState(false);
+  const [showCostDetail, setShowCostDetail] = useState(false);
   const { storageLocations, storageLocationOptions, storageLocationById } = useStorageLocations();
 
   useEffect(() => {
@@ -465,12 +542,29 @@ export const ProductionPage = () => {
 
           {selectedRecipe && (
             <div className="space-y-4 rounded-lg border border-orvelle-border p-4">
-              <div>
-                <h3 className="font-semibold text-orvelle-primary">{selectedRecipe.menuItemId?.name || selectedRecipe.recipeName}</h3>
-                <p className="text-xs text-orvelle-muted">
-                  Expected yield {selectedRecipe.expectedProductionYield || 1} · preparation loss {selectedRecipe.expectedPreparationLossPercent || 0}% · serving {selectedRecipe.servingSize || '1 serving'}
-                </p>
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="font-semibold text-orvelle-primary">{selectedRecipe.menuItemId?.name || selectedRecipe.recipeName}</h3>
+                  <p className="text-xs text-orvelle-muted">
+                    Expected yield {selectedRecipe.expectedProductionYield || 1} · preparation loss {selectedRecipe.expectedPreparationLossPercent || 0}% · serving {selectedRecipe.servingSize || '1 serving'}
+                  </p>
+                </div>
+                {canViewFinancials && (
+                  <button
+                    type="button"
+                    aria-expanded={showCostDetail}
+                    aria-label="Show how these costs are calculated"
+                    title="Show how these costs are calculated"
+                    onClick={() => setShowCostDetail((open) => !open)}
+                    className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-orvelle-muted hover:bg-orvelle-ivory hover:text-orvelle-primary focus:outline-none focus:ring-2 focus:ring-orvelle-champagne"
+                  >
+                    <Info className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                )}
               </div>
+              {canViewFinancials && showCostDetail && (
+                <RecipeCostDetail recipe={selectedRecipe} formatCurrency={formatCurrency} />
+              )}
               {canViewFinancials && (
                 <div className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-5">
                   {[
