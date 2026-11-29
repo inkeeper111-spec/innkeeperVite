@@ -52,6 +52,7 @@ export const SettingsPage = () => {
     country: 'United States',
     postalCode: '',
     taxNumber: '',
+    fbTaxPercent: '',
     currency: 'USD',
     timezone: 'UTC',
     checkInTime: '12:00',
@@ -94,6 +95,7 @@ export const SettingsPage = () => {
         country: hotel.country || 'United States',
         postalCode: hotel.postalCode || '',
         taxNumber: hotel.taxNumber || '',
+        fbTaxPercent: hotel.fbTaxPercent === null || hotel.fbTaxPercent === undefined ? '' : String(hotel.fbTaxPercent),
         currency: hotel.currency || 'USD',
         timezone: hotel.timezone || 'UTC',
         checkInTime: hotel.checkInTime || '12:00',
@@ -164,6 +166,18 @@ export const SettingsPage = () => {
     if (locationChanged && latitudeEmpty !== longitudeEmpty) {
       setError('Enter both hotel latitude and longitude, or leave both coordinates empty.');
       return;
+    }
+    if (payload.fbTaxPercent !== undefined) {
+      if (payload.fbTaxPercent === '') {
+        payload.fbTaxPercent = null;
+      } else {
+        const taxPercent = Number(payload.fbTaxPercent);
+        if (!Number.isFinite(taxPercent) || taxPercent < 0 || taxPercent > 100) {
+          setError('Enter an F&B tax percentage from 0 to 100.');
+          return;
+        }
+        payload.fbTaxPercent = taxPercent;
+      }
     }
 
     setLoading(true);
@@ -247,6 +261,7 @@ export const SettingsPage = () => {
               <ReadOnlyField label="Country" value={displayValue(hotelForm.country)} />
               <ReadOnlyField label="Postal Code" value={displayValue(hotelForm.postalCode)} />
               <ReadOnlyField label="Tax Registration Number" value={displayValue(hotelForm.taxNumber)} />
+              <ReadOnlyField label="F&B Tax" value={hotelForm.fbTaxPercent === '' ? 'Not set' : `${hotelForm.fbTaxPercent}%`} />
               <ReadOnlyField label="Invoice Number Prefix" value={displayValue(hotelForm.invoicePrefix)} />
               <ReadOnlyField label="Base Currency" value={displayValue(currencyLabel)} />
               <ReadOnlyField label="Standard Check-In Time" value={formatTime(hotelForm.checkInTime)} />
@@ -358,6 +373,17 @@ export const SettingsPage = () => {
               value={hotelForm.taxNumber}
               onChange={(e) => setHotelForm({ ...hotelForm, taxNumber: e.target.value })}
               placeholder="US-TAX-893201"
+            />
+            <Input
+              label="F&B Tax (%)"
+              type="number"
+              min="0"
+              max="100"
+              step="0.01"
+              info="Restaurant orders use this percentage. Leave it empty to charge no F&B tax."
+              value={hotelForm.fbTaxPercent}
+              onChange={(e) => setHotelForm({ ...hotelForm, fbTaxPercent: e.target.value })}
+              placeholder="Set by the hotel manager"
             />
             <Input
               label="Invoice Number Prefix"

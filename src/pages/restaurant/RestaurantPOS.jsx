@@ -174,8 +174,17 @@ export const RestaurantPOS = () => {
 
   const clearCart = () => setCart([]);
 
+  const configuredFbTaxPercent = hotel?.fbTaxPercent;
+  const hasFbTaxPercent = configuredFbTaxPercent !== null
+    && configuredFbTaxPercent !== undefined
+    && configuredFbTaxPercent !== ''
+    && Number.isFinite(Number(configuredFbTaxPercent));
+  const fbTaxPercent = hasFbTaxPercent ? Number(configuredFbTaxPercent) : null;
+  const fbTaxRate = fbTaxPercent == null ? 0 : fbTaxPercent / 100;
+  const fbTaxLabel = fbTaxPercent == null ? 'F&B Tax (not set)' : `F&B Tax (${fbTaxPercent}%)`;
+  const foodAndBeverageTax = (amount) => Math.round(amount * fbTaxRate * 100) / 100;
   const subtotal = cart.reduce((acc, i) => acc + i.price * i.quantity, 0);
-  const tax = Math.round(subtotal * 0.05 * 100) / 100;
+  const tax = foodAndBeverageTax(subtotal);
   const total = Math.round((subtotal + tax) * 100) / 100;
 
   const handlePlaceOrder = async (payDirectly = true) => {
@@ -1118,7 +1127,7 @@ export const RestaurantPOS = () => {
                   <span className="font-mono font-medium">{formatCurrency(subtotal)}</span>
                 </div>
                 <div className="flex justify-between text-slate-500">
-                  <span>F&B Tax (5%):</span>
+                  <span>{fbTaxLabel}:</span>
                   <span className="font-mono font-medium">{formatCurrency(tax)}</span>
                 </div>
                 <div className="flex justify-between text-sm font-black text-slate-900 border-t border-slate-100 pt-2">
@@ -1562,10 +1571,10 @@ export const RestaurantPOS = () => {
                         </span>
                       </div>
                       <div className="flex items-center justify-between text-slate-500">
-                        <span>Tax (5%)</span>
+                        <span>{fbTaxLabel}</span>
                         <span className="font-mono font-medium">
                           {formatCurrency(editing
-                            ? (order.items.reduce((sum, item) => sum + (Number(billEdit.itemUnitPrices[order.items.indexOf(item)]) || 0) * item.quantity, 0) * 0.05)
+                            ? foodAndBeverageTax(order.items.reduce((sum, item) => sum + (Number(billEdit.itemUnitPrices[order.items.indexOf(item)]) || 0) * item.quantity, 0))
                             : order.taxAmount)}
                         </span>
                       </div>
@@ -1599,7 +1608,7 @@ export const RestaurantPOS = () => {
                           {formatCurrency(editing
                             ? (() => {
                                 const previewSubtotal = order.items.reduce((sum, item) => sum + (Number(billEdit.itemUnitPrices[order.items.indexOf(item)]) || 0) * item.quantity, 0);
-                                return Math.max(0, previewSubtotal - (Number(billEdit.discountAmount) || 0) + previewSubtotal * 0.05);
+                                return Math.max(0, previewSubtotal - (Number(billEdit.discountAmount) || 0) + foodAndBeverageTax(previewSubtotal));
                               })()
                             : order.totalAmount)}
                         </span>
