@@ -5,6 +5,7 @@ import api, { showApiErrorToast } from '../../api/axios';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { useAuth } from '../../contexts/AuthContext';
+import { useToast } from '../../contexts/ToastContext';
 
 const MAX_FILE_SIZE_MB = 10;
 const ACCEPTED_EXTENSIONS = ['xlsx', 'xls', 'csv'];
@@ -110,6 +111,16 @@ export const RawMaterialBulkUploadPage = () => {
       setSummary(data);
       setSelectedFile(null);
       if (fileInputRef.current) fileInputRef.current.value = '';
+      const rowMessages = (data?.rowErrors || [])
+        .map((row) => (row.messages || []).filter(Boolean).join(' '))
+        .filter(Boolean);
+      if (data?.successCount > 0) {
+        showToast('success', data?.message || 'Raw materials uploaded successfully.');
+      }
+      if (data?.failedCount > 0 || data?.duplicateCount > 0 || data?.successCount === 0) {
+        showToast('error', [data?.message, ...rowMessages].filter(Boolean).join(' ')
+          || 'No raw materials were imported.');
+      }
     } catch (error) {
       showApiErrorToast(error, 'Could not upload raw materials.');
     } finally {
