@@ -1,5 +1,5 @@
 import { PaginatedTable } from '../../components/ui/PaginatedTable';
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import api, { showApiErrorToast } from '../../api/axios';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
@@ -40,7 +40,8 @@ import {
   Power,
   SlidersHorizontal,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  ScrollText
 } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import dayjs from 'dayjs';
@@ -154,6 +155,7 @@ export const InventoryPage = () => {
   const [adjustments, setAdjustments] = useState([]);
   const [recipes, setRecipes] = useState([]);
   const [expandedRecipeId, setExpandedRecipeId] = useState('');
+  const [openRecipeLogId, setOpenRecipeLogId] = useState('');
   const [recipeBatchDetails, setRecipeBatchDetails] = useState(null);
   const [recipeBatchDetailsLoading, setRecipeBatchDetailsLoading] = useState(false);
   const [recipeBatchDetailsError, setRecipeBatchDetailsError] = useState('');
@@ -569,6 +571,26 @@ export const InventoryPage = () => {
       value: entry.unitSymbolSnapshot
     }));
   };
+
+  const refreshRecipes = useCallback(async () => {
+    if (!canReadRecipes) return;
+    try {
+      const { data } = await api.get('/inventory/recipes', { skipToast: true });
+      if (data.success) setRecipes(data.data || []);
+    } catch {
+      // Keep the recipe list already on screen if a background refresh fails.
+    }
+  }, [canReadRecipes]);
+
+  useEffect(() => {
+    if (activeTab !== 'recipes' || !canReadRecipes) return undefined;
+    const timer = window.setInterval(refreshRecipes, 15000);
+    window.addEventListener('focus', refreshRecipes);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refreshRecipes);
+    };
+  }, [activeTab, canReadRecipes, refreshRecipes]);
 
   useEffect(() => {
     if (activeTab !== 'recipes' || !canReadRecipes) return;
@@ -2426,6 +2448,116 @@ export const InventoryPage = () => {
   const preparedFoodCountCost = preparedFoodCountDifference
     * (Number(selectedPreparedFoodBatch?.costPerPortion) || selectedDirectUnitCost);
 
+  const formatTrackedQuantity = (value, unit = '') => {
+    const amount = Number(value);
+    const shown = (Number.isFinite(amount) ? amount : 0).toLocaleString(undefined, { maximumFractionDigits: 3 });
+    return unit ? `${shown} ${unit}` : shown;
+  };
+
+  const renderRecipeTracking = (recipe) => {
+    const sales = recipe.sales || {
+      orderedQuantity: 0,
+      soldQuantity: 0,
+      pendingQuantity: 0,
+      orderCount: 0,
+      orders: [],
+      ingredients: []
+    };
+    const open = openRecipeLogId === String(recipe._id);
+    const totals = [
+      ['Ordered', sales.orderedQuantity],
+      ['Sold', sales.soldQuantity],
+      ['Pending', sales.pendingQuantity]
+    ];
+    return (
+      <div className="space-y-3">
+        <div className="flex items-start justify-between gap-3">
+          <div className="grid flex-1 grid-cols-3 gap-2">
+            {totals.map(([label, value]) => (
+              <div key={label} className="rounded-lg bg-slate-50 px-3 py-2">
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">{label}</p>
+                <p className="mt-0.5 text-sm font-semibold text-slate-900">{formatTrackedQuantity(value)}</p>
+              </div>
+            ))}
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            icon={ScrollText}
+            aria-expanded={open}
+            onClick={() => setOpenRecipeLogId((current) => (current === String(recipe._id) ? '' : String(recipe._id)))}
+          >
+            Logs
+          </Button>
+        </div>
+        {open && (
+          <div className="space-y-4 rounded-lg border border-slate-200 bg-white p-3">
+            <p className="text-xs text-slate-500">{sales.orderCount} order{sales.orderCount === 1 ? '' : 's'}. Cancelled orders are excluded. Ingredient use counts only deductions that are still applied.</p>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[640px] text-left text-xs">
+                <thead>
+                  <tr className="border-b border-slate-100 text-[10px] uppercase tracking-wide text-slate-400">
+                    <th className="px-2 py-2">Order ID</th>
+                    <th className="px-2 py-2">Status</th>
+                    <th className="px-2 py-2 text-right">Recipe quantity</th>
+                    <th className="px-2 py-2">Ingredients used</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sales.orders.length === 0 ? (
+                    <tr><td colSpan={4} className="px-2 py-3 text-slate-500">No orders for this recipe yet.</td></tr>
+                  ) : sales.orders.map((order) => (
+                    <tr key={`${order.orderId}-${order.quantity}-${order.createdAt}`} className="border-b border-slate-50">
+                      <td className="px-2 py-2 font-medium text-slate-800">
+                        {order.orderNumber}
+                        <p className="font-normal text-slate-400">{order.createdAt ? dayjs(order.createdAt).format('DD MMM YYYY, hh:mm A') : ''}</p>
+                        {(order.tableNumber || order.roomNumber) && (
+                          <p className="font-normal text-slate-400">{order.tableNumber ? `Table ${order.tableNumber}` : `Room ${order.roomNumber}`}</p>
+                        )}
+                      </td>
+                      <td className="px-2 py-2 capitalize text-slate-600">{String(order.status || '').replaceAll('_', ' ')}</td>
+                      <td className="px-2 py-2 text-right font-medium text-slate-800">{formatTrackedQuantity(order.quantity)}</td>
+                      <td className="px-2 py-2 text-slate-600">
+                        {order.ingredients?.length
+                          ? order.ingredients.map((line) => `${line.name} ${formatTrackedQuantity(line.quantity, line.unit)}`).join(', ')
+                          : 'Not deducted yet'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[480px] text-left text-xs">
+                <thead>
+                  <tr className="border-b border-slate-100 text-[10px] uppercase tracking-wide text-slate-400">
+                    <th className="px-2 py-2">Ingredient</th>
+                    <th className="px-2 py-2 text-right">Total stock</th>
+                    <th className="px-2 py-2 text-right">Used</th>
+                    <th className="px-2 py-2 text-right">Remaining</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(sales.ingredients || []).length === 0 ? (
+                    <tr><td colSpan={4} className="px-2 py-3 text-slate-500">This recipe has no ingredients.</td></tr>
+                  ) : sales.ingredients.map((ingredient) => (
+                    <tr key={ingredient.itemId} className="border-b border-slate-50">
+                      <td className="px-2 py-2 font-medium text-slate-800">{ingredient.name}</td>
+                      <td className="px-2 py-2 text-right">{formatTrackedQuantity(ingredient.totalStock, ingredient.unit)}</td>
+                      <td className="px-2 py-2 text-right">{formatTrackedQuantity(ingredient.usedQuantity, ingredient.unit)}</td>
+                      <td className="px-2 py-2 text-right">{formatTrackedQuantity(ingredient.remainingQuantity, ingredient.unit)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  };
+
   const renderRecipeIngredientBatchDetails = (recipe) => {
     if (expandedRecipeId !== String(recipe._id)) return null;
     const formatDetailQuantity = (quantity, unit) => (
@@ -3808,6 +3940,7 @@ export const InventoryPage = () => {
               <div className="divide-y divide-slate-100">
                 {recipes.map((recipe) => (
                   <article key={recipe._id} className="space-y-3 py-4">
+                    {renderRecipeTracking(recipe)}
                     <div className="grid grid-cols-12 items-start gap-3">
                       <div className="col-span-4 min-w-0">
                         <p className="text-[9px] font-semibold uppercase tracking-wide text-slate-400">Recipe / menu item</p>
@@ -3930,6 +4063,7 @@ export const InventoryPage = () => {
             <div className="space-y-3 lg:hidden">
               {recipes.map((recipe) => (
                 <article key={recipe._id} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                  {renderRecipeTracking(recipe)}
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="break-words font-semibold">{recipe.recipeName || recipe.menuItemId?.name || 'Recipe'}</p>
