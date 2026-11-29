@@ -78,6 +78,9 @@ api.interceptors.request.use(
     const publicRequest = /^\/public(?:\/|$)/.test(requestUrl)
       || /\/auth\/(login|register|refresh|forgot-password|reset-password)/.test(requestUrl);
     config.headers['Cache-Control'] = 'no-store';
+    if (typeof FormData !== 'undefined' && config.data instanceof FormData) {
+      config.headers.set('Content-Type', false);
+    }
     if (token && !publicRequest) {
       config.headers.Authorization = `Bearer ${token}`;
     }
