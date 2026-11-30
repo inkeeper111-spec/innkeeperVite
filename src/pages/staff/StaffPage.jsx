@@ -66,10 +66,31 @@ export const StaffPage = () => {
   // Forms
   const [staffForm, setStaffForm] = useState({
     name: '', email: '', password: '', role: 'receptionist',
-    department: 'front_desk', designation: 'Front Desk Agent', phone: '', salary: 3500,
-    allowances: 0, fixedDeductions: 0
+    department: 'front_desk', designation: 'Front Desk Agent', phone: '',
+    employeeId: '', joiningDate: dayjs().format('YYYY-MM-DD'),
+    salary: 3500, allowances: 0, fixedDeductions: 0
   });
   const [editForm,  setEditForm]  = useState({});
+  const [departments, setDepartments] = useState([]);
+  const [designations, setDesignations] = useState([]);
+
+  const DEFAULT_DEPARTMENTS = [
+    { label: 'Front Desk', value: 'front_desk' },
+    { label: 'Housekeeping', value: 'housekeeping' },
+    { label: 'Restaurant', value: 'restaurant' },
+    { label: 'Maintenance', value: 'maintenance' },
+    { label: 'Management', value: 'management' },
+    { label: 'Accounts', value: 'accounts' },
+    { label: 'Security', value: 'security' }
+  ];
+
+  const departmentOptions = departments.length
+    ? departments.map((d) => ({ label: d.name, value: d.code || d.nameKey || d.name }))
+    : DEFAULT_DEPARTMENTS;
+
+  const designationOptions = designations.length
+    ? designations.map((d) => ({ label: d.name, value: d.name }))
+    : null;
   const [shiftForm, setShiftForm] = useState({
     userId: '', shiftDate: dayjs().format('YYYY-MM-DD'),
     shiftType: 'morning', startTime: '07:00', endTime: '15:30', notes: ''
@@ -96,6 +117,19 @@ export const StaffPage = () => {
   const fetchStaff = useCallback(async () => {
     const res = await api.get('/staff');
     if (res.data.success) setStaff(res.data.data);
+  }, []);
+
+  const fetchMasters = useCallback(async () => {
+    try {
+      const [deptRes, desigRes] = await Promise.all([
+        api.get('/staff/departments'),
+        api.get('/staff/designations')
+      ]);
+      if (deptRes.data?.success) setDepartments(deptRes.data.data || []);
+      if (desigRes.data?.success) setDesignations(desigRes.data.data || []);
+    } catch {
+      // Fall back to hardcoded department selects when masters are unavailable.
+    }
   }, []);
 
   const fetchShifts = useCallback(async () => {
@@ -129,7 +163,15 @@ export const StaffPage = () => {
     const init = async () => {
       setLoading(true);
       try {
-        await Promise.all([fetchStaff(), fetchShifts(), fetchAttendance(), fetchSummary(), fetchSalaryHistory(), fetchAdvances()]);
+        await Promise.all([
+          fetchStaff(),
+          fetchMasters(),
+          fetchShifts(),
+          fetchAttendance(),
+          fetchSummary(),
+          fetchSalaryHistory(),
+          fetchAdvances()
+        ]);
       } catch (e) { console.error(e); }
       finally { setLoading(false); }
     };
@@ -151,6 +193,12 @@ export const StaffPage = () => {
       const res = await api.post('/staff', staffForm);
       if (res.data.success) {
         setIsAddStaffOpen(false);
+        setStaffForm({
+          name: '', email: '', password: '', role: 'receptionist',
+          department: 'front_desk', designation: 'Front Desk Agent', phone: '',
+          employeeId: '', joiningDate: dayjs().format('YYYY-MM-DD'),
+          salary: 3500, allowances: 0, fixedDeductions: 0
+        });
         showMsg(`${staffForm.name} onboarded successfully.`);
         fetchStaff();
       }
@@ -164,20 +212,34 @@ export const StaffPage = () => {
       setIsEditStaffOpen(false);
       showMsg('Staff profile updated.');
       fetchStaff();
-    } catch (err) { showErr('Failed to update staff.'); }
+    } catch (err) { showErr(err.response?.data?.message || 'Failed to update staff.'); }
+  };
+
+  const handleStatusToggle = async (s) => {
+    const nextStatus = s.status === 'active' ? 'inactive' : 'active';
+    try {
+      await api.patch(`/staff/${s._id}`, { status: nextStatus });
+      showMsg(`Staff marked as ${nextStatus}.`);
+      fetchStaff();
+    } catch (err) { showErr(err.response?.data?.message || 'Failed to update status.'); }
   };
 
   const openEdit = (s) => {
     setEditingStaff(s);
     setEditForm({
       name:        s.userId?.name || '',
+      email:       s.userId?.email || '',
       phone:       s.userId?.phone || '',
       designation: s.designation,
       department:  s.department,
       salary:      s.salary,
       allowances:  s.allowances || 0,
       fixedDeductions: s.fixedDeductions || 0,
-      status:      s.status
+      status:      s.status,
+      address:     s.address || '',
+      resignationDate: s.resignationDate ? dayjs(s.resignationDate).format('YYYY-MM-DD') : '',
+      terminationDate: s.terminationDate ? dayjs(s.terminationDate).format('YYYY-MM-DD') : '',
+      terminationReason: s.terminationReason || ''
     });
     setIsEditStaffOpen(true);
   };
@@ -385,9 +447,16 @@ export const StaffPage = () => {
                       </td>
                       <td className="py-3.5"><Badge variant={s.status}>{s.status}</Badge></td>
                       <td className="py-3.5 text-right">
-                        <Button size="sm" variant="secondary" icon={Pencil} onClick={() => openEdit(s)}>
-                          Edit
-                        </Button>
+                        <div className="flex justify-end gap-2">
+                          {(s.status === 'active' || s.status === 'inactive') && (
+                            <Button size="sm" variant="outline" onClick={() => handleStatusToggle(s)}>
+                              {s.status === 'active' ? 'Deactivate' : 'Activate'}
+                            </Button>
+                          )}
+                          <Button size="sm" variant="secondary" icon={Pencil} onClick={() => openEdit(s)}>
+                            Edit
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -759,21 +828,20 @@ export const StaffPage = () => {
             <Input label="Initial Password" type="password" required value={staffForm.password}
               onChange={(e) => setStaffForm({ ...staffForm, password: e.target.value })} placeholder="••••••••" />
           </div>
-          <PhoneInput label="Phone" value={staffForm.phone}
+          <PhoneInput label="Phone" required value={staffForm.phone}
             defaultCountry="IN"
             onChange={(phone) => setStaffForm({ ...staffForm, phone })} />
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Select label="Department" value={staffForm.department}
+            <Input label="Employee ID" required value={staffForm.employeeId}
+              onChange={(e) => setStaffForm({ ...staffForm, employeeId: e.target.value })}
+              placeholder="EMP-1001" />
+            <DatePicker label="Joining Date" required value={staffForm.joiningDate}
+              onChange={(e) => setStaffForm({ ...staffForm, joiningDate: e.target.value })} />
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Select label="Department" required value={staffForm.department}
               onChange={(e) => setStaffForm({ ...staffForm, department: e.target.value })}
-              options={[
-                { label: 'Front Desk',   value: 'front_desk' },
-                { label: 'Housekeeping', value: 'housekeeping' },
-                { label: 'Restaurant',   value: 'restaurant' },
-                { label: 'Maintenance',  value: 'maintenance' },
-                { label: 'Management',   value: 'management' },
-                { label: 'Accounts',     value: 'accounts' },
-                { label: 'Security',     value: 'security' }
-              ]} />
+              options={departmentOptions} />
             <Select label="System Role" value={staffForm.role}
               onChange={(e) => setStaffForm({ ...staffForm, role: e.target.value })}
               options={[
@@ -796,8 +864,14 @@ export const StaffPage = () => {
               ]} />
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Input label="Designation" value={staffForm.designation}
-              onChange={(e) => setStaffForm({ ...staffForm, designation: e.target.value })} placeholder="Shift Supervisor" />
+            {designationOptions ? (
+              <Select label="Designation" required value={staffForm.designation}
+                onChange={(e) => setStaffForm({ ...staffForm, designation: e.target.value })}
+                options={designationOptions} />
+            ) : (
+              <Input label="Designation" required value={staffForm.designation}
+                onChange={(e) => setStaffForm({ ...staffForm, designation: e.target.value })} placeholder="Shift Supervisor" />
+            )}
             <Input label="Basic Salary" type="number" value={staffForm.salary}
               onChange={(e) => setStaffForm({ ...staffForm, salary: e.target.value })} />
           </div>
@@ -821,35 +895,41 @@ export const StaffPage = () => {
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Input label="Full Name" value={editForm.name || ''}
               onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} />
+            <Input label="Email" type="email" value={editForm.email || ''}
+              onChange={(e) => setEditForm({ ...editForm, email: e.target.value })} />
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <PhoneInput label="Phone" value={editForm.phone || ''}
               defaultCountry="IN"
               onChange={(phone) => setEditForm({ ...editForm, phone })} />
-          </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Select label="Department" value={editForm.department || 'front_desk'}
               onChange={(e) => setEditForm({ ...editForm, department: e.target.value })}
-              options={[
-                { label: 'Front Desk',   value: 'front_desk' },
-                { label: 'Housekeeping', value: 'housekeeping' },
-                { label: 'Restaurant',   value: 'restaurant' },
-                { label: 'Maintenance',  value: 'maintenance' },
-                { label: 'Management',   value: 'management' },
-                { label: 'Accounts',     value: 'accounts' },
-                { label: 'Security',     value: 'security' }
-              ]} />
+              options={departmentOptions} />
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Select label="Employment Status" value={editForm.status || 'active'}
               onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}
               options={[
-                { label: 'Active',     value: 'active' },
-                { label: 'On Leave',   value: 'on_leave' },
+                { label: 'Active', value: 'active' },
+                { label: 'Inactive', value: 'inactive' },
+                { label: 'On Leave', value: 'on_leave' },
+                { label: 'Resigned', value: 'resigned' },
                 { label: 'Terminated', value: 'terminated' }
               ]} />
+            {designationOptions ? (
+              <Select label="Designation" value={editForm.designation || ''}
+                onChange={(e) => setEditForm({ ...editForm, designation: e.target.value })}
+                options={designationOptions} />
+            ) : (
+              <Input label="Designation" value={editForm.designation || ''}
+                onChange={(e) => setEditForm({ ...editForm, designation: e.target.value })} />
+            )}
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Input label="Designation" value={editForm.designation || ''}
-              onChange={(e) => setEditForm({ ...editForm, designation: e.target.value })} />
             <Input label="Basic Salary" type="number" value={editForm.salary || 0}
               onChange={(e) => setEditForm({ ...editForm, salary: e.target.value, basicSalary: e.target.value })} />
+            <Input label="Address" value={editForm.address || ''}
+              onChange={(e) => setEditForm({ ...editForm, address: e.target.value })} />
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Input label="Allowances" type="number" value={editForm.allowances || 0}
@@ -857,6 +937,22 @@ export const StaffPage = () => {
             <Input label="Fixed Deductions" type="number" value={editForm.fixedDeductions || 0}
               onChange={(e) => setEditForm({ ...editForm, fixedDeductions: e.target.value })} />
           </div>
+          {(editForm.status === 'resigned' || editForm.status === 'terminated') && (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {editForm.status === 'resigned' && (
+                <DatePicker label="Resignation Date" value={editForm.resignationDate || ''}
+                  onChange={(e) => setEditForm({ ...editForm, resignationDate: e.target.value })} />
+              )}
+              {editForm.status === 'terminated' && (
+                <>
+                  <DatePicker label="Termination Date" value={editForm.terminationDate || ''}
+                    onChange={(e) => setEditForm({ ...editForm, terminationDate: e.target.value })} />
+                  <Input label="Termination Reason" value={editForm.terminationReason || ''}
+                    onChange={(e) => setEditForm({ ...editForm, terminationReason: e.target.value })} />
+                </>
+              )}
+            </div>
+          )}
           <div className="flex justify-end gap-3 pt-3">
             <Button variant="secondary" type="button" onClick={() => setIsEditStaffOpen(false)}>Cancel</Button>
             <Button variant="primary" type="submit">Save Changes</Button>
