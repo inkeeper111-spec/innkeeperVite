@@ -2493,62 +2493,101 @@ export const InventoryPage = () => {
         </div>
         {open && (
           <div className="space-y-4 rounded-lg border border-slate-200 bg-white p-3">
-            <p className="text-xs text-slate-500">{sales.orderCount} order{sales.orderCount === 1 ? '' : 's'}. Cancelled orders are excluded. Ingredient use counts only deductions that are still applied.</p>
+            <p className="text-xs text-slate-500">{sales.orderCount} order{sales.orderCount === 1 ? '' : 's'}. Cancelled orders are excluded. Stock then is the balance when that order was deducted, and After is what remained.</p>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[640px] text-left text-xs">
+              <table className="w-full min-w-[920px] text-left text-xs">
                 <thead>
                   <tr className="border-b border-slate-100 text-[10px] uppercase tracking-wide text-slate-400">
                     <th className="px-2 py-2">Order ID</th>
                     <th className="px-2 py-2">Status</th>
                     <th className="px-2 py-2 text-right">Recipe quantity</th>
-                    <th className="px-2 py-2">Ingredients used</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {sales.orders.length === 0 ? (
-                    <tr><td colSpan={4} className="px-2 py-3 text-slate-500">No orders for this recipe yet.</td></tr>
-                  ) : sales.orders.map((order) => (
-                    <tr key={`${order.orderId}-${order.quantity}-${order.createdAt}`} className="border-b border-slate-50">
-                      <td className="px-2 py-2 font-medium text-slate-800">
-                        {order.orderNumber}
-                        <p className="font-normal text-slate-400">{order.createdAt ? dayjs(order.createdAt).format('DD MMM YYYY, hh:mm A') : ''}</p>
-                        {(order.tableNumber || order.roomNumber) && (
-                          <p className="font-normal text-slate-400">{order.tableNumber ? `Table ${order.tableNumber}` : `Room ${order.roomNumber}`}</p>
-                        )}
-                      </td>
-                      <td className="px-2 py-2 capitalize text-slate-600">{String(order.status || '').replaceAll('_', ' ')}</td>
-                      <td className="px-2 py-2 text-right font-medium text-slate-800">{formatTrackedQuantity(order.quantity)}</td>
-                      <td className="px-2 py-2 text-slate-600">
-                        {order.ingredients?.length
-                          ? order.ingredients.map((line) => `${line.name} ${formatTrackedQuantity(line.quantity, line.unit)}`).join(', ')
-                          : 'Not deducted yet'}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[480px] text-left text-xs">
-                <thead>
-                  <tr className="border-b border-slate-100 text-[10px] uppercase tracking-wide text-slate-400">
                     <th className="px-2 py-2">Ingredient</th>
-                    <th className="px-2 py-2 text-right">Total stock</th>
-                    <th className="px-2 py-2 text-right">Used</th>
-                    <th className="px-2 py-2 text-right">Remaining</th>
+                    <th className="px-2 py-2">Quantity reduced</th>
+                    <th className="px-2 py-2 text-right">Stock then</th>
+                    <th className="px-2 py-2 text-right">Reduced</th>
+                    <th className="px-2 py-2 text-right">After</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {(sales.ingredients || []).length === 0 ? (
-                    <tr><td colSpan={4} className="px-2 py-3 text-slate-500">This recipe has no ingredients.</td></tr>
-                  ) : sales.ingredients.map((ingredient) => (
+                  {sales.orders.length === 0 && (sales.ingredients || []).length === 0 ? (
+                    <tr><td colSpan={8} className="px-2 py-3 text-slate-500">No orders for this recipe yet.</td></tr>
+                  ) : sales.orders.length === 0 ? sales.ingredients.map((ingredient) => (
                     <tr key={ingredient.itemId} className="border-b border-slate-50">
+                      <td className="px-2 py-2 text-slate-400" colSpan={3}>No orders yet</td>
                       <td className="px-2 py-2 font-medium text-slate-800">{ingredient.name}</td>
-                      <td className="px-2 py-2 text-right">{formatTrackedQuantity(ingredient.totalStock, ingredient.unit)}</td>
-                      <td className="px-2 py-2 text-right">{formatTrackedQuantity(ingredient.usedQuantity, ingredient.unit)}</td>
+                      <td className="px-2 py-2 text-slate-400">—</td>
                       <td className="px-2 py-2 text-right">{formatTrackedQuantity(ingredient.remainingQuantity, ingredient.unit)}</td>
+                      <td className="px-2 py-2 text-right text-slate-400">—</td>
+                      <td className="bg-emerald-50 px-2 py-2 text-right font-semibold text-emerald-800">
+                        <span className="block text-[9px] font-bold uppercase tracking-wide text-emerald-600">Now</span>
+                        {formatTrackedQuantity(ingredient.remainingQuantity, ingredient.unit)}
+                      </td>
                     </tr>
-                  ))}
+                  )) : sales.orders.map((order) => {
+                    const deducted = order.ingredients?.length > 0;
+                    const lines = deducted ? order.ingredients : (order.plannedIngredients || []);
+                    const rows = lines.length ? lines : [null];
+                    return rows.map((line, index) => {
+                      const reducedUnit = line?.reducedUnit || line?.unit;
+                      const stockUnit = line?.stockUnit || line?.baseUnit || reducedUnit || '';
+                      const currentIngredient = (sales.ingredients || []).find((ingredient) => String(ingredient.itemId) === String(line?.itemId));
+                      const isCurrentStock = line?.stockAfter != null
+                        && currentIngredient?.remainingQuantity != null
+                        && Math.abs(Number(line.stockAfter) - Number(currentIngredient.remainingQuantity)) < 0.001;
+                      const reduced = line ? formatTrackedQuantity(line.reducedQuantity ?? line.quantity, reducedUnit) : '';
+                      const baseDiffers = line?.baseUnit && reducedUnit && line.baseUnit !== reducedUnit;
+                      return (
+                        <tr key={`${order.orderId}-${line?.itemId || 'empty'}`} className={index === 0 ? 'border-t border-slate-100' : 'border-t border-slate-50'}>
+                          {index === 0 && (
+                            <>
+                              <td className="px-2 py-2 align-top font-medium text-slate-800" rowSpan={rows.length}>
+                                {order.orderNumber}
+                                <p className="font-normal text-slate-400">{order.createdAt ? dayjs(order.createdAt).format('DD MMM YYYY, hh:mm A') : ''}</p>
+                                {(order.tableNumber || order.roomNumber) && (
+                                  <p className="font-normal text-slate-400">{order.tableNumber ? `Table ${order.tableNumber}` : `Room ${order.roomNumber}`}</p>
+                                )}
+                              </td>
+                              <td className="px-2 py-2 align-top capitalize text-slate-600" rowSpan={rows.length}>{String(order.status || '').replaceAll('_', ' ')}</td>
+                              <td className="px-2 py-2 align-top text-right font-medium text-slate-800" rowSpan={rows.length}>{formatTrackedQuantity(order.quantity)}</td>
+                            </>
+                          )}
+                          <td className="px-2 py-2 font-medium text-slate-800">{line?.name || '—'}</td>
+                          <td className="px-2 py-2 text-slate-600">
+                            {!line ? 'Not deducted yet' : (
+                              <>
+                                {!deducted && <p className="text-[10px] font-semibold uppercase tracking-wide text-amber-600">Not deducted yet</p>}
+                                <p>
+                                  {line.perServingQuantity != null && (
+                                    <>
+                                      {formatTrackedQuantity(line.perServingQuantity, line.perServingUnit || reducedUnit)}
+                                      {' × '}
+                                      {formatTrackedQuantity(order.quantity)}
+                                      {Number(order.quantity) === 1 ? ' serving' : ' servings'}
+                                      {' = '}
+                                    </>
+                                  )}
+                                  <span className="font-medium text-slate-800">{reduced}</span>
+                                </p>
+                                {baseDiffers && (
+                                  <p className="text-slate-400">Stock {formatTrackedQuantity(line.baseQuantity ?? line.quantity, line.baseUnit)}</p>
+                                )}
+                              </>
+                            )}
+                          </td>
+                          <td className="px-2 py-2 text-right">{line?.stockBefore == null ? '—' : formatTrackedQuantity(line.stockBefore, stockUnit)}</td>
+                          <td className="px-2 py-2 text-right">{line?.stockReduced == null ? '—' : formatTrackedQuantity(line.stockReduced, stockUnit)}</td>
+                          <td className={`px-2 py-2 text-right ${isCurrentStock ? 'bg-emerald-50 font-semibold text-emerald-800' : ''}`}>
+                            {line?.stockAfter == null ? '—' : (
+                              <>
+                                {isCurrentStock && <span className="block text-[9px] font-bold uppercase tracking-wide text-emerald-600">Now</span>}
+                                {formatTrackedQuantity(line.stockAfter, stockUnit)}
+                              </>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    });
+                  })}
                 </tbody>
               </table>
             </div>
@@ -6357,15 +6396,6 @@ export const InventoryPage = () => {
                   {' '}Add any optional substitutes as needed.
                 </p>
               </div>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                className="w-full sm:w-auto"
-                onClick={() => setRecipeForm({ ...recipeForm, ingredients: [...recipeForm.ingredients, { itemId: '', quantity: 1, unit: '', optional: false, substituteItemId: '', substituteQuantity: '', substituteUnit: '' }] })}
-              >
-                + Add ingredient
-              </Button>
             </div>
             <div className="space-y-3">
               {recipeForm.ingredients.map((ingredient, index) => (
@@ -6424,6 +6454,27 @@ export const InventoryPage = () => {
                     </div>
                   </div>
                 </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="mt-3 w-full"
+                  onClick={() => {
+                    const ingredients = [...recipeForm.ingredients];
+                    ingredients.splice(index + 1, 0, {
+                      itemId: '',
+                      quantity: 1,
+                      unit: '',
+                      optional: false,
+                      substituteItemId: '',
+                      substituteQuantity: '',
+                      substituteUnit: ''
+                    });
+                    setRecipeForm({ ...recipeForm, ingredients });
+                  }}
+                >
+                  + Add ingredient
+                </Button>
                 </div>
               ))}
             </div>

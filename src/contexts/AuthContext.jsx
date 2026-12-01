@@ -148,6 +148,15 @@ export const AuthProvider = ({ children }) => {
       staffSessionIdRef.current = setStaffSession({ accessToken, refreshToken });
       setUser(userData);
       setHotel(hotelData);
+      try {
+        const me = await api.get('/auth/me');
+        if (me.data.success && me.data.data.hotel) {
+          setHotel(me.data.data.hotel);
+          setUser(me.data.data.user);
+        }
+      } catch (e) {
+        console.error('Failed to load full hotel profile after login:', e);
+      }
       return res.data;
     }
     throw new Error(res.data.message || 'Login failed');

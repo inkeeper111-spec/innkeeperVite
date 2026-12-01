@@ -38,15 +38,20 @@ const getTableLabel = (table, nameFallback = '') => {
   return name ? `Table · ${name}` : 'Table';
 };
 
+const finiteMenuPrice = (value) => {
+  const price = Number(value);
+  return Number.isFinite(price) ? price : null;
+};
+
 const getMenuDiningPrice = (item, diningType) => {
+  const nonAcPrice = item.nonAcPricingEnabled === false
+    ? null
+    : finiteMenuPrice(item.nonAcPrice ?? item.price);
   if (diningType === 'ac') {
-    return item.acPricingEnabled === true && item.acPrice != null && Number.isFinite(Number(item.acPrice))
-      ? Number(item.acPrice)
-      : null;
+    if (item.acPricingEnabled !== true) return null;
+    return finiteMenuPrice(item.acPrice) ?? nonAcPrice;
   }
-  if (item.nonAcPricingEnabled === false) return null;
-  const price = item.nonAcPrice ?? item.price;
-  return Number.isFinite(Number(price)) ? Number(price) : null;
+  return nonAcPrice;
 };
 
 const getLocalDateValue = (date) => {
@@ -103,6 +108,7 @@ export const RestaurantPOS = () => {
   const [archiveBusy, setArchiveBusy] = useState(false);
   const [archiveError, setArchiveError] = useState('');
   const [updatingOrderIds, setUpdatingOrderIds] = useState(() => new Set());
+  const [settlingOrderIds, setSettlingOrderIds] = useState(() => new Set());
 
   useEffect(() => {
     setBillPage(1);
@@ -175,11 +181,13 @@ export const RestaurantPOS = () => {
   const clearCart = () => setCart([]);
 
   const configuredFbTaxPercent = hotel?.fbTaxPercent;
-  const hasFbTaxPercent = configuredFbTaxPercent !== null
-    && configuredFbTaxPercent !== undefined
-    && configuredFbTaxPercent !== ''
-    && Number.isFinite(Number(configuredFbTaxPercent));
-  const fbTaxPercent = hasFbTaxPercent ? Number(configuredFbTaxPercent) : null;
+  const parsedFbTaxPercent = Number(configuredFbTaxPercent);
+  const fbTaxPercent = configuredFbTaxPercent === null
+    || configuredFbTaxPercent === undefined
+    || configuredFbTaxPercent === ''
+    || !Number.isFinite(parsedFbTaxPercent)
+    ? null
+    : parsedFbTaxPercent;
   const fbTaxRate = fbTaxPercent == null ? 0 : fbTaxPercent / 100;
   const fbTaxLabel = fbTaxPercent == null ? 'F&B Tax (not set)' : `F&B Tax (${fbTaxPercent}%)`;
   const foodAndBeverageTax = (amount) => Math.round(amount * fbTaxRate * 100) / 100;
@@ -279,6 +287,9 @@ export const RestaurantPOS = () => {
   };
 
   const handleSettleOrder = async (orderId) => {
+    const requestId = String(orderId);
+    if (settlingOrderIds.has(requestId)) return;
+    setSettlingOrderIds((current) => new Set(current).add(requestId));
     try {
       const res = await api.patch(`/restaurant/orders/${orderId}/settle`, { paymentMethod: 'cash' });
       setOrders((current) => current.map((order) => order._id === orderId ? res.data.data : order));
@@ -292,6 +303,12 @@ export const RestaurantPOS = () => {
       setTimeout(() => setMessage(''), 4000);
     } catch (err) {
       showApiErrorToast(err, 'Failed to settle order.');
+    } finally {
+      setSettlingOrderIds((current) => {
+        const next = new Set(current);
+        next.delete(requestId);
+        return next;
+      });
     }
   };
 
@@ -1647,7 +1664,13 @@ export const RestaurantPOS = () => {
                           </Button>
                         )}
                         {order.status === 'served' && order.paymentStatus === 'unpaid' && (
-                          <Button size="sm" variant="primary" icon={Receipt} onClick={() => handleSettleOrder(order._id)}>
+                          <Button
+                            size="sm"
+                            variant="primary"
+                            icon={Receipt}
+                            loading={settlingOrderIds.has(String(order._id))}
+                            onClick={() => handleSettleOrder(order._id)}
+                          >
                             Close bill · Settle {formatCurrency(order.totalAmount)}
                           </Button>
                         )}
@@ -1851,6 +1874,7 @@ export const RestaurantPOS = () => {
                                 <Button
                                   size="sm"
                                   variant="gold"
+                                  loading={settlingOrderIds.has(String(o._id))}
                                   onClick={() => handleSettleOrder(o._id)}
                                 >
                                   Settle

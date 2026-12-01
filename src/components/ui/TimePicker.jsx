@@ -35,7 +35,14 @@ const formatDisplayTime = (value) => {
 };
 
 const HOURS = Array.from({ length: 12 }, (_, index) => index + 1);
-const MINUTES = Array.from({ length: 60 }, (_, index) => index);
+const MINUTE_MARKS = Array.from({ length: 12 }, (_, index) => index * 5);
+const CLOCK_TICKS = Array.from({ length: 60 }, (_, index) => index);
+
+const valueFromAngle = (degrees, mode) => {
+  const turn = ((degrees % 360) + 360) % 360;
+  if (mode === 'hour') return Math.round(turn / 30) % 12 || 12;
+  return Math.round(turn / 6) % 60;
+};
 
 export const TimePicker = ({
   value = '',
@@ -54,19 +61,31 @@ export const TimePicker = ({
   const rootRef = useRef(null);
   const inputRef = useRef(null);
   const popupRef = useRef(null);
+  const clockRef = useRef(null);
   const openRef = useRef(false);
+  const draggingRef = useRef(false);
   const [open, setOpen] = useState(false);
   const [popupStyle, setPopupStyle] = useState(null);
+  const [mode, setMode] = useState('hour');
   const parts = useMemo(() => toParts(value), [value]);
   openRef.current = open;
+
+  useEffect(() => {
+    if (open) setMode('hour');
+  }, [open]);
 
   useEffect(() => {
     if (!open) return undefined;
     const placePopup = () => {
       const rect = inputRef.current?.getBoundingClientRect();
       if (!rect) return;
-      const width = Math.min(280, window.innerWidth - 16);
-      const height = popupRef.current?.offsetHeight || 280;
+      const fieldVisible = rect.top >= 0 && rect.bottom <= window.innerHeight && rect.left >= 0 && rect.right <= window.innerWidth;
+      if (!fieldVisible) {
+        setOpen(false);
+        return;
+      }
+      const width = Math.min(248, window.innerWidth - 16);
+      const height = popupRef.current?.offsetHeight || 320;
       const margin = 8;
       const spaceBelow = window.innerHeight - rect.bottom;
       const openUpward = spaceBelow < height + margin && rect.top > spaceBelow;
@@ -76,16 +95,27 @@ export const TimePicker = ({
         : Math.min(rect.bottom + margin, Math.max(margin, window.innerHeight - height - margin));
       setPopupStyle({ top, left, width });
     };
+    const closeWhenFieldScrollsAway = (event) => {
+      if (popupRef.current?.contains(event.target)) return;
+      const rect = inputRef.current?.getBoundingClientRect();
+      if (!rect) {
+        setOpen(false);
+        return;
+      }
+      const fieldVisible = rect.top >= 0 && rect.bottom <= window.innerHeight && rect.left >= 0 && rect.right <= window.innerWidth;
+      if (!fieldVisible) setOpen(false);
+      else placePopup();
+    };
     placePopup();
     const frame = window.requestAnimationFrame(placePopup);
     window.addEventListener('resize', placePopup);
-    window.addEventListener('scroll', placePopup, true);
+    window.addEventListener('scroll', closeWhenFieldScrollsAway, true);
     return () => {
       window.cancelAnimationFrame(frame);
       window.removeEventListener('resize', placePopup);
-      window.removeEventListener('scroll', placePopup, true);
+      window.removeEventListener('scroll', closeWhenFieldScrollsAway, true);
     };
-  }, [open, value]);
+  }, [open, value, mode]);
 
   useEffect(() => {
     const handlePointerDown = (event) => {
@@ -115,12 +145,44 @@ export const TimePicker = ({
     emitChange(to24h(merged.hour12, merged.minutes, merged.period));
   };
 
-  const columnClass = 'max-h-48 flex-1 overflow-y-auto overscroll-contain py-1';
-  const optionClass = (selected) =>
-    `mx-1 flex h-8 items-center justify-center rounded-lg text-xs font-semibold transition-all ${
-      selected
-        ? 'bg-orvelle-primary text-white shadow-md shadow-orvelle-primary/20'
-        : 'text-slate-700 hover:bg-orvelle-champagne/20'
+  const angleFromPointer = (event) => {
+    const rect = clockRef.current?.getBoundingClientRect();
+    if (!rect) return 0;
+    const x = event.clientX - rect.left - rect.width / 2;
+    const y = event.clientY - rect.top - rect.height / 2;
+    return (Math.atan2(y, x) * 180) / Math.PI + 90;
+  };
+
+  const applyPointer = (event, nextMode = mode) => {
+    const picked = valueFromAngle(angleFromPointer(event), nextMode);
+    if (nextMode === 'hour') selectPart({ hour12: picked });
+    else selectPart({ minutes: picked });
+  };
+
+  const onClockPointerDown = (event) => {
+    if (event.button != null && event.button !== 0) return;
+    if (event.target instanceof Element && event.target.closest('button')) return;
+    draggingRef.current = true;
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    applyPointer(event);
+  };
+
+  const onClockPointerMove = (event) => {
+    if (!draggingRef.current) return;
+    applyPointer(event);
+  };
+
+  const onClockPointerUp = () => {
+    if (!draggingRef.current) return;
+    draggingRef.current = false;
+    if (mode === 'hour') setMode('minute');
+  };
+
+  const handAngle = mode === 'hour' ? (parts.hour12 % 12) * 30 : parts.minutes * 6;
+  const marks = mode === 'hour' ? HOURS : MINUTE_MARKS;
+  const segmentClass = (active) =>
+    `rounded-md px-1.5 py-0.5 text-sm font-bold leading-none transition-colors ${
+      active ? 'bg-white text-orvelle-primary' : 'text-white/80 hover:bg-white/10 hover:text-white'
     }`;
 
   return (
@@ -165,53 +227,105 @@ export const TimePicker = ({
           ref={popupRef}
           role="dialog"
           aria-label="Choose time"
-          style={popupStyle || { top: 0, left: 0, width: 280, visibility: 'hidden' }}
-          className="fixed z-[80] origin-top rounded-2xl border border-slate-200 bg-white p-3 shadow-[0_18px_55px_rgba(48,35,29,0.18)] animate-toast-enter"
+          style={popupStyle || { top: 0, left: 0, width: 248, visibility: 'hidden' }}
+          className="fixed z-[80] origin-top rounded-2xl border border-slate-200 bg-white p-2 shadow-[0_18px_55px_rgba(48,35,29,0.18)] animate-toast-enter"
         >
-          <div className="mb-2 rounded-xl bg-orvelle-primary px-3 py-2 text-center text-sm font-bold text-white">
-            {formatDisplayTime(value) || 'Select time'}
-          </div>
-          <div className="grid grid-cols-3 gap-1 rounded-xl border border-slate-100 bg-slate-50/80 p-1">
-            <div className="px-1 pt-1 text-center text-[10px] font-bold uppercase tracking-wide text-slate-400">Hour</div>
-            <div className="px-1 pt-1 text-center text-[10px] font-bold uppercase tracking-wide text-slate-400">Min</div>
-            <div className="px-1 pt-1 text-center text-[10px] font-bold uppercase tracking-wide text-slate-400">Period</div>
-            <div className={columnClass}>
-              {HOURS.map((hour) => (
-                <button
-                  key={hour}
-                  type="button"
-                  className={optionClass(parts.hour12 === hour)}
-                  onClick={() => selectPart({ hour12: hour })}
-                >
-                  {pad(hour)}
-                </button>
-              ))}
+          <div className="mb-2 flex items-center justify-between gap-2 rounded-lg bg-orvelle-primary px-2 py-1.5">
+            <div className="flex items-center gap-1 text-white">
+              <button type="button" className={segmentClass(mode === 'hour')} onClick={() => setMode('hour')}>
+                {pad(parts.hour12)}
+              </button>
+              <span className="text-sm font-bold leading-none">:</span>
+              <button type="button" className={segmentClass(mode === 'minute')} onClick={() => setMode('minute')}>
+                {pad(parts.minutes)}
+              </button>
             </div>
-            <div className={columnClass}>
-              {MINUTES.map((minute) => (
-                <button
-                  key={minute}
-                  type="button"
-                  className={optionClass(parts.minutes === minute)}
-                  onClick={() => selectPart({ minutes: minute })}
-                >
-                  {pad(minute)}
-                </button>
-              ))}
-            </div>
-            <div className={columnClass}>
+            <div className="grid grid-cols-1 gap-1">
               {['AM', 'PM'].map((period) => (
                 <button
                   key={period}
                   type="button"
-                  className={optionClass(parts.period === period)}
                   onClick={() => selectPart({ period })}
+                  className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${
+                    parts.period === period ? 'bg-white text-orvelle-primary' : 'text-white/75 hover:bg-white/10 hover:text-white'
+                  }`}
                 >
                   {period}
                 </button>
               ))}
             </div>
           </div>
+
+          <div
+            ref={clockRef}
+            className="relative mx-auto aspect-square w-full max-w-[168px] touch-none select-none rounded-full border border-slate-200 bg-slate-50"
+            onPointerDown={onClockPointerDown}
+            onPointerMove={onClockPointerMove}
+            onPointerUp={onClockPointerUp}
+            onPointerCancel={onClockPointerUp}
+          >
+            <svg viewBox="0 0 100 100" className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
+              {CLOCK_TICKS.map((tick) => {
+                const angle = (tick / 60) * Math.PI * 2 - Math.PI / 2;
+                const major = tick % 5 === 0;
+                const inner = major ? 46 : 47.4;
+                const outer = 49;
+                return (
+                  <line
+                    key={tick}
+                    x1={50 + inner * Math.cos(angle)}
+                    y1={50 + inner * Math.sin(angle)}
+                    x2={50 + outer * Math.cos(angle)}
+                    y2={50 + outer * Math.sin(angle)}
+                    stroke={major ? '#8a7564' : '#d6d3d1'}
+                    strokeWidth={major ? 0.9 : 0.45}
+                    strokeLinecap="round"
+                  />
+                );
+              })}
+            </svg>
+            <div
+              className="pointer-events-none absolute left-1/2 top-1/2 h-[28%] w-1 origin-bottom rounded-full bg-orvelle-primary"
+              style={{ transform: `translate(-50%, -100%) rotate(${handAngle}deg)` }}
+            />
+            <span className="pointer-events-none absolute left-1/2 top-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-orvelle-primary" />
+            {marks.map((mark) => {
+              const slot = mode === 'hour' ? mark % 12 : mark / 5;
+              const angle = (slot / 12) * Math.PI * 2 - Math.PI / 2;
+              const selected = mode === 'hour' ? parts.hour12 === mark : parts.minutes === mark;
+              return (
+                <button
+                  key={mark}
+                  type="button"
+                  style={{
+                    left: `${50 + 36 * Math.cos(angle)}%`,
+                    top: `${50 + 36 * Math.sin(angle)}%`
+                  }}
+                  className={`absolute z-10 flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full text-[10px] font-bold transition-colors ${
+                    selected
+                      ? 'bg-orvelle-primary text-white shadow-md shadow-orvelle-primary/25'
+                      : 'text-slate-700 hover:bg-orvelle-champagne/30'
+                  }`}
+                  onPointerDown={(event) => {
+                    event.stopPropagation();
+                    event.preventDefault();
+                    if (mode === 'hour') {
+                      selectPart({ hour12: mark });
+                      setMode('minute');
+                    } else {
+                      selectPart({ minutes: mark });
+                    }
+                  }}
+                >
+                  {pad(mark)}
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-1.5 text-center text-[10px] text-slate-400">
+            {mode === 'hour' ? 'Tap or drag the clock to set the hour' : 'Tap a mark or drag for the exact minute'}
+          </p>
+
           <div className="mt-2 flex gap-2">
             {value && (
               <button

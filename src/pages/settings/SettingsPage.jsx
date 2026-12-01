@@ -33,6 +33,19 @@ const formatTime = (time) => {
   return `${hour12}:${minutes || '00'} ${suffix}`;
 };
 
+const formatFbTaxPercent = (value) => {
+  if (value === null || value === undefined || value === '') return 'Not set';
+  const taxPercent = Number(value);
+  if (!Number.isFinite(taxPercent)) return 'Not set';
+  return `${taxPercent}%`;
+};
+
+const fbTaxFormValue = (value) => {
+  if (value === null || value === undefined || value === '') return '';
+  const taxPercent = Number(value);
+  return Number.isFinite(taxPercent) ? String(taxPercent) : '';
+};
+
 const ReadOnlyField = ({ label, value }) => (
   <div className="min-w-0">
     <dt className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{label}</dt>
@@ -95,7 +108,7 @@ export const SettingsPage = () => {
         country: hotel.country || 'United States',
         postalCode: hotel.postalCode || '',
         taxNumber: hotel.taxNumber || '',
-        fbTaxPercent: hotel.fbTaxPercent === null || hotel.fbTaxPercent === undefined ? '' : String(hotel.fbTaxPercent),
+        fbTaxPercent: fbTaxFormValue(hotel.fbTaxPercent),
         currency: hotel.currency || 'USD',
         timezone: hotel.timezone || 'UTC',
         checkInTime: hotel.checkInTime || '12:00',
@@ -151,7 +164,7 @@ export const SettingsPage = () => {
     const payload = {};
 
     Object.keys(hotelForm).forEach((field) => {
-      if (field === 'attendanceLocation') return;
+      if (field === 'attendanceLocation' || field === 'fbTaxPercent') return;
       if (hotelForm[field] !== hotelBaseline[field]) payload[field] = hotelForm[field];
     });
     if (locationChanged) {
@@ -167,23 +180,49 @@ export const SettingsPage = () => {
       setError('Enter both hotel latitude and longitude, or leave both coordinates empty.');
       return;
     }
-    if (payload.fbTaxPercent !== undefined) {
-      if (payload.fbTaxPercent === '') {
-        payload.fbTaxPercent = null;
-      } else {
-        const taxPercent = Number(payload.fbTaxPercent);
-        if (!Number.isFinite(taxPercent) || taxPercent < 0 || taxPercent > 100) {
-          setError('Enter an F&B tax percentage from 0 to 100.');
-          return;
-        }
-        payload.fbTaxPercent = taxPercent;
+
+    if (hotelForm.fbTaxPercent === '') {
+      payload.fbTaxPercent = null;
+    } else {
+      const taxPercent = Number(hotelForm.fbTaxPercent);
+      if (!Number.isFinite(taxPercent) || taxPercent < 0 || taxPercent > 100) {
+        setError('Enter an F&B tax percentage from 0 to 100.');
+        return;
       }
+      payload.fbTaxPercent = taxPercent;
     }
 
     setLoading(true);
     try {
       const res = await api.put('/hotels', payload);
       if (res.data.success) {
+        const savedHotel = res.data.data || {};
+        const nextHotelForm = {
+          ...hotelForm,
+          fbTaxPercent: fbTaxFormValue(savedHotel.fbTaxPercent),
+          name: savedHotel.name ?? hotelForm.name,
+          phone: savedHotel.phone ?? hotelForm.phone,
+          address: savedHotel.address ?? hotelForm.address,
+          city: savedHotel.city ?? hotelForm.city,
+          state: savedHotel.state ?? hotelForm.state,
+          country: savedHotel.country ?? hotelForm.country,
+          postalCode: savedHotel.postalCode ?? hotelForm.postalCode,
+          taxNumber: savedHotel.taxNumber ?? hotelForm.taxNumber,
+          currency: savedHotel.currency ?? hotelForm.currency,
+          timezone: savedHotel.timezone ?? hotelForm.timezone,
+          checkInTime: savedHotel.checkInTime ?? hotelForm.checkInTime,
+          checkOutTime: savedHotel.checkOutTime ?? hotelForm.checkOutTime,
+          allowCustomCheckInTime: Boolean(savedHotel.allowCustomCheckInTime ?? hotelForm.allowCustomCheckInTime),
+          allowCustomCheckOutTime: Boolean(savedHotel.allowCustomCheckOutTime ?? hotelForm.allowCustomCheckOutTime),
+          cancellationPolicy: savedHotel.cancellationPolicy ?? hotelForm.cancellationPolicy,
+          invoicePrefix: savedHotel.invoicePrefix ?? hotelForm.invoicePrefix,
+          attendanceLocation: {
+            latitude: savedHotel.attendanceLocation?.latitude ?? hotelForm.attendanceLocation.latitude,
+            longitude: savedHotel.attendanceLocation?.longitude ?? hotelForm.attendanceLocation.longitude
+          }
+        };
+        setHotelForm(nextHotelForm);
+        setHotelBaseline(nextHotelForm);
         setMessage('Hotel property configuration saved successfully.');
         setShowHotelEdit(false);
         await refreshUser();
@@ -261,7 +300,7 @@ export const SettingsPage = () => {
               <ReadOnlyField label="Country" value={displayValue(hotelForm.country)} />
               <ReadOnlyField label="Postal Code" value={displayValue(hotelForm.postalCode)} />
               <ReadOnlyField label="Tax Registration Number" value={displayValue(hotelForm.taxNumber)} />
-              <ReadOnlyField label="F&B Tax" value={hotelForm.fbTaxPercent === '' ? 'Not set' : `${hotelForm.fbTaxPercent}%`} />
+              <ReadOnlyField label="F&B Tax" value={formatFbTaxPercent(hotelForm.fbTaxPercent)} />
               <ReadOnlyField label="Invoice Number Prefix" value={displayValue(hotelForm.invoicePrefix)} />
               <ReadOnlyField label="Base Currency" value={displayValue(currencyLabel)} />
               <ReadOnlyField label="Standard Check-In Time" value={formatTime(hotelForm.checkInTime)} />

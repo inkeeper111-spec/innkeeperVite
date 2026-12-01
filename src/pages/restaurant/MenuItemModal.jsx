@@ -65,11 +65,12 @@ export const MenuItemModal = ({ isOpen, onClose, categories, item = null, onSave
     setError('');
     const payload = {
       ...itemForm,
-      price: itemForm.price !== ''
-        ? Number(itemForm.price)
-        : (Number(itemForm.acPrice) || 0),
-      nonAcPrice: itemForm.nonAcPricingEnabled ? Number(itemForm.price) : undefined,
-      acPrice: itemForm.acPricingEnabled ? Number(itemForm.acPrice) : undefined,
+      ...(itemForm.nonAcPricingEnabled && itemForm.price !== ''
+        ? { price: Number(itemForm.price), nonAcPrice: Number(itemForm.price) }
+        : {}),
+      acPrice: itemForm.acPricingEnabled
+        ? (itemForm.acPrice === '' ? null : Number(itemForm.acPrice))
+        : undefined,
       taxPercent: Number(itemForm.taxPercent),
       discountValue: itemForm.discountType === 'none' ? 0 : Number(itemForm.discountValue),
       preparationTime: Number(itemForm.preparationTime),
@@ -169,10 +170,10 @@ export const MenuItemModal = ({ isOpen, onClose, categories, item = null, onSave
             type="number"
             min="0"
             step="0.01"
-            required
             value={itemForm.acPrice}
             onChange={(event) => setItemForm({ ...itemForm, acPrice: event.target.value })}
-            placeholder="0.00"
+            placeholder="Uses Non-AC price"
+            helperText="Leave this empty to charge the Non-AC price. Non-AC never uses the AC price."
           />
         )}
 
@@ -248,7 +249,7 @@ export const MenuItemModal = ({ isOpen, onClose, categories, item = null, onSave
         </div>
 
         <div className="flex justify-end gap-3 pt-3">
-          <Button variant="secondary" type="button" onClick={onClose}>Cancel</Button>
+          <Button variant="secondary" type="button" onClick={onClose} disabled={saving}>Cancel</Button>
           <Button variant="primary" type="submit" disabled={!itemForm.categoryId} loading={saving}>
             {item ? 'Save Changes' : 'Add to Menu'}
           </Button>

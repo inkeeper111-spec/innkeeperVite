@@ -38,6 +38,8 @@ export const MenuManagementPage = () => {
   const [error, setError] = useState('');
   const [savingItem, setSavingItem] = useState(false);
   const savingItemRef = useRef(false);
+  const [savingCategory, setSavingCategory] = useState(false);
+  const savingCategoryRef = useRef(false);
 
   // ── Category modal ──
   const [isCatModalOpen, setIsCatModalOpen] = useState(false);
@@ -102,6 +104,9 @@ export const MenuManagementPage = () => {
 
   const handleSaveCategory = async (e) => {
     e.preventDefault();
+    if (savingCategoryRef.current) return;
+    savingCategoryRef.current = true;
+    setSavingCategory(true);
     setError('');
     try {
       if (editingCat) {
@@ -115,6 +120,9 @@ export const MenuManagementPage = () => {
       fetchMenu();
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to save category.');
+    } finally {
+      savingCategoryRef.current = false;
+      setSavingCategory(false);
     }
   };
 
@@ -160,11 +168,12 @@ export const MenuManagementPage = () => {
     setError('');
     const payload = {
       ...itemForm,
-      price: itemForm.price !== ''
-        ? Number(itemForm.price)
-        : (Number(itemForm.acPrice) || 0),
-      nonAcPrice: itemForm.nonAcPricingEnabled ? Number(itemForm.price) : undefined,
-      acPrice: itemForm.acPricingEnabled ? Number(itemForm.acPrice) : undefined,
+      ...(itemForm.nonAcPricingEnabled && itemForm.price !== ''
+        ? { price: Number(itemForm.price), nonAcPrice: Number(itemForm.price) }
+        : {}),
+      acPrice: itemForm.acPricingEnabled
+        ? (itemForm.acPrice === '' ? null : Number(itemForm.acPrice))
+        : undefined,
       taxPercent: Number(itemForm.taxPercent),
       discountValue: itemForm.discountType === 'none' ? 0 : Number(itemForm.discountValue),
       preparationTime: Number(itemForm.preparationTime),
@@ -349,7 +358,7 @@ export const MenuManagementPage = () => {
                         </td>
                         <td className="py-3.5 font-black text-slate-900">
                           {item.acPricingEnabled === true
-                            ? formatCurrency(item.acPrice)
+                            ? formatCurrency(item.acPrice ?? item.nonAcPrice ?? item.price)
                             : <span className="font-medium text-slate-400">Disabled</span>}
                         </td>
                         <td className="py-3.5">
@@ -481,8 +490,8 @@ export const MenuManagementPage = () => {
             onChange={(e) => setCatForm({ ...catForm, displayOrder: Number(e.target.value) })}
           />
           <div className="flex justify-end gap-3 pt-3">
-            <Button variant="secondary" type="button" onClick={() => setIsCatModalOpen(false)}>Cancel</Button>
-            <Button variant="primary" type="submit">
+            <Button variant="secondary" type="button" onClick={() => setIsCatModalOpen(false)} disabled={savingCategory}>Cancel</Button>
+            <Button variant="primary" type="submit" loading={savingCategory}>
               {editingCat ? 'Save Changes' : 'Create Category'}
             </Button>
           </div>
@@ -566,10 +575,10 @@ export const MenuManagementPage = () => {
               type="number"
               min="0"
               step="0.01"
-              required
               value={itemForm.acPrice}
               onChange={(e) => setItemForm({ ...itemForm, acPrice: e.target.value })}
-              placeholder="0.00"
+              placeholder="Uses Non-AC price"
+              helperText="Leave this empty to charge the Non-AC price. Non-AC never uses the AC price."
             />
           )}
 
@@ -647,7 +656,7 @@ export const MenuManagementPage = () => {
           </div>
 
           <div className="flex justify-end gap-3 pt-3">
-            <Button variant="secondary" type="button" onClick={() => setIsItemModalOpen(false)}>Cancel</Button>
+            <Button variant="secondary" type="button" onClick={() => setIsItemModalOpen(false)} disabled={savingItem}>Cancel</Button>
             <Button variant="primary" type="submit" disabled={!itemForm.categoryId} loading={savingItem}>
               {editingItem ? 'Save Changes' : 'Add to Menu'}
             </Button>
