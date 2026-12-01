@@ -26,6 +26,8 @@ import { RawMaterialMasterPage } from './pages/inventory/RawMaterialMasterPage';
 import { RawMaterialBulkUploadPage } from './pages/inventory/RawMaterialBulkUploadPage';
 import { RawMaterialBulkUploadLogsPage } from './pages/inventory/RawMaterialBulkUploadLogsPage';
 import { StorageLocationMasterPage } from './pages/inventory/StorageLocationMasterPage';
+import { RoomInventoryPage } from './pages/inventory/RoomInventoryPage';
+import { AssetsPage } from './pages/assets/AssetsPage';
 import { ProcurementPage } from './pages/inventory/ProcurementPage';
 import { ExpensesPage } from './pages/expenses/ExpensesPage';
 import { MaintenancePage } from './pages/maintenance/MaintenancePage';
@@ -140,6 +142,8 @@ const ProtectedRoute = ({
     '/inventory/recipes': 'restaurant_recipes.view',
     '/inventory/production': 'food_production.view',
     '/inventory/storage-locations': 'storage_locations.view',
+    '/room-inventory': 'room_inventory.view',
+    '/assets': 'assets.view',
     '/procurement': 'procurement.view',
     '/maintenance': 'maintenance.view',
     '/expenses': 'expenses.view',
@@ -299,6 +303,8 @@ export const App = () => {
           }
         />
         <Route path="/procurement" element={<ProcurementPage />} />
+        <Route path="/room-inventory" element={<RoomInventoryPage />} />
+        <Route path="/assets" element={<AssetsPage />} />
         <Route path="/inventory/*" element={<InventoryPage />} />
         <Route path="/expenses" element={<ExpensesPage />} />
         <Route path="/maintenance" element={<MaintenancePage />} />

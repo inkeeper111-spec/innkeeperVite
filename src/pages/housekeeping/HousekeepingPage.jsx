@@ -19,8 +19,10 @@ import {
   PlusCircle,
   Filter,
   GripVertical,
-  ChevronRight
+  ChevronRight,
+  ClipboardCheck
 } from 'lucide-react';
+import { RoomInspectionModal } from './RoomInspectionModal';
 
 const STATUS_COLUMNS = [
   { id: 'dirty', label: 'Dirty', icon: Sparkles },
@@ -51,6 +53,7 @@ export const HousekeepingPage = () => {
   // Modals
   const [isNewTaskOpen, setIsNewTaskOpen] = useState(false);
   const [isDamageOpen, setIsDamageOpen] = useState(false);
+  const [inspectionTask, setInspectionTask] = useState(null);
   const [selectedTask, setSelectedTask] = useState(null);
   const [isRejectOpen, setIsRejectOpen] = useState(false);
   const [rejectionReason, setRejectionReason] = useState('');
@@ -407,6 +410,13 @@ export const HousekeepingPage = () => {
                             >
                               <AlertTriangle className="h-3.5 w-3.5" /> Report Damage
                             </button>
+                            <button
+                              type="button"
+                              onClick={() => setInspectionTask(task)}
+                              className="flex items-center gap-1 text-xs font-semibold text-brand-700 hover:text-brand-800"
+                            >
+                              <ClipboardCheck className="h-3.5 w-3.5" /> Inspect Room
+                            </button>
 
                             {task.status === 'rejected'
                               ? ['hotel_admin', 'receptionist', 'housekeeping_staff'].includes(user?.role) && (
@@ -673,6 +683,18 @@ export const HousekeepingPage = () => {
           </div>
         </form>
       </Modal>
+
+      <RoomInspectionModal
+        isOpen={Boolean(inspectionTask)}
+        onClose={() => setInspectionTask(null)}
+        task={inspectionTask}
+        isSupervisor={['super_admin', 'hotel_admin', 'receptionist'].includes(user?.role)}
+        onCompleted={(msg) => {
+          setMessage(msg || 'Room inspection updated.');
+          fetchHousekeepingData();
+          setTimeout(() => setMessage(''), 4000);
+        }}
+      />
     </div>
   );
 };

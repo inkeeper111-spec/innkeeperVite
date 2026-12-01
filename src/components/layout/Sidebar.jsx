@@ -30,7 +30,9 @@ import {
   HardHat,
   UsersRound,
   SlidersHorizontal,
-  MapPin
+  MapPin,
+  BedDouble,
+  Laptop
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { NestnnLogo } from '../ui/NestnnLogo';
@@ -84,7 +86,9 @@ const navGroups = [
     icon: HardHat,
     items: [
       { to: '/housekeeping', label: 'Housekeeping', icon: Sparkles, roles: ['hotel_admin', 'housekeeping_staff', 'receptionist', 'super_admin'] },
-      { to: '/maintenance', label: 'Maintenance', icon: Wrench, roles: ['hotel_admin', 'maintenance_staff', 'housekeeping_staff', 'super_admin'] },
+      { to: '/room-inventory', label: 'Room Inventory', icon: BedDouble, roles: ['hotel_admin', 'housekeeping_staff', 'receptionist', 'maintenance_staff', 'super_admin'] },
+      { to: '/assets', label: 'Asset Management', icon: Laptop, roles: ['hotel_admin', 'housekeeping_staff', 'receptionist', 'maintenance_staff', 'super_admin'] },
+      { to: '/maintenance', label: 'Maintenance', icon: Wrench, roles: ['hotel_admin', 'maintenance_staff', 'housekeeping_staff', 'receptionist', 'super_admin'] },
       { to: '/expenses', label: 'Expenses', icon: DollarSign, roles: ['hotel_admin', 'super_admin'] },
     ],
   },
@@ -160,6 +164,8 @@ const moduleByPath = {
   '/inventory/recipes': 'inventory',
   '/inventory/production': 'inventory',
   '/inventory/storage-locations': 'inventory',
+  '/room-inventory': 'inventory',
+  '/assets': 'maintenance',
   '/procurement': 'inventory',
   '/maintenance': 'maintenance',
   '/expenses': 'expenses',
@@ -206,6 +212,8 @@ const permissionByPath = {
   '/inventory/recipes': 'restaurant_recipes.view',
   '/inventory/production': 'food_production.view',
   '/inventory/storage-locations': 'storage_locations.view',
+  '/room-inventory': 'room_inventory.view',
+  '/assets': 'assets.view',
   '/procurement': 'procurement.view',
   '/maintenance': 'maintenance.view',
   '/expenses': 'expenses.view',
