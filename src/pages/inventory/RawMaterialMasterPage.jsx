@@ -37,7 +37,7 @@ const formatBatchQuantity = (batch, baseQuantity, baseSymbol) => {
   return `${formatStockNumber(baseQuantity)} ${baseSymbol || 'g'}`;
 };
 
-const EMPTY_CATEGORY = { name: '', description: '', isActive: true };
+const EMPTY_CATEGORY = { name: '', description: '', subcategoryName: '', isActive: true };
 const EMPTY_SUBCATEGORY = { categoryId: '', name: '', isActive: true };
 const EMPTY_MATERIAL = {
   name: '',
@@ -354,16 +354,44 @@ export const RawMaterialMasterPage = () => {
         description: categoryForm.description,
         isActive: categoryForm.isActive
       };
+      const optionalSubcategoryName = String(categoryForm.subcategoryName || '').trim();
+      let categoryId = editingCategory?._id ? String(editingCategory._id) : '';
+      let createdSubcategoryId = '';
+
       if (editingCategory) {
         await api.patch(`/inventory/raw-materials/categories/${editingCategory._id}`, categoryPayload);
       } else {
         const { data } = await api.post('/inventory/raw-materials/categories', categoryPayload);
-        if (materialModalOpen && data?.data?._id) {
-          setMaterialCategory(String(data.data._id));
+        categoryId = String(data?.data?._id || '');
+      }
+
+      if (optionalSubcategoryName && categoryId) {
+        const { data: subcategoryData } = await api.post('/inventory/raw-materials/subcategories', {
+          categoryId,
+          name: optionalSubcategoryName,
+          isActive: true
+        });
+        createdSubcategoryId = String(subcategoryData?.data?._id || '');
+      }
+
+      if (materialModalOpen && categoryId && !editingCategory) {
+        setMaterialForm((current) => ({
+          ...current,
+          categoryId,
+          subcategoryId: createdSubcategoryId
+        }));
+        if (createdSubcategoryId) {
+          await loadSubcategories(categoryId);
+        } else {
+          setSubcategories([]);
         }
       }
+
       resetCategory();
       await loadMasterData();
+      if (categoryId && selectedCategoryId === categoryId) {
+        await loadSubcategories(categoryId);
+      }
     } catch (error) {
       showApiErrorToast(error, 'Could not save category');
     } finally {
@@ -667,7 +695,12 @@ export const RawMaterialMasterPage = () => {
                     }}>Subcategory</Button>
                     <Button size="sm" variant="outline" icon={Pencil} onClick={() => {
                       setEditingCategory(category);
-                      setCategoryForm({ name: category.name || '', description: category.description || '', isActive: category.isActive !== false });
+                      setCategoryForm({
+                        name: category.name || '',
+                        description: category.description || '',
+                        subcategoryName: '',
+                        isActive: category.isActive !== false
+                      });
                       setCategoryModalOpen(true);
                     }}>Edit</Button>
                     <Button size="sm" variant="ghost" icon={category.isActive ? ToggleRight : ToggleLeft} onClick={() => toggleCategory(category)}>{category.isActive ? 'Deactivate' : 'Activate'}</Button>
@@ -885,6 +918,12 @@ export const RawMaterialMasterPage = () => {
         <form onSubmit={saveCategory} className="space-y-4">
           <Input label="Category name" required value={categoryForm.name} onChange={(event) => setCategoryForm({ ...categoryForm, name: event.target.value })} />
           <Input label="Description" value={categoryForm.description} onChange={(event) => setCategoryForm({ ...categoryForm, description: event.target.value })} />
+          <Input
+            label="Subcategory name (optional)"
+            value={categoryForm.subcategoryName || ''}
+            onChange={(event) => setCategoryForm({ ...categoryForm, subcategoryName: event.target.value })}
+            placeholder="Leave blank if not needed"
+          />
           {editingCategory && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={categoryForm.isActive} onChange={(event) => setCategoryForm({ ...categoryForm, isActive: event.target.checked })} /> Active</label>}
           <div className="flex justify-end gap-2"><Button type="button" variant="secondary" onClick={resetCategory}>Cancel</Button><Button type="submit" loading={saving}>Save category</Button></div>
         </form>

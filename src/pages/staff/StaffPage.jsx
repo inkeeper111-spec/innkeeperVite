@@ -15,7 +15,7 @@ import { useCurrency } from '../../hooks/useCurrency';
 import {
   UserCheck, PlusCircle, Calendar, Clock, CheckCircle2,
   DollarSign, Pencil, ClipboardList, BarChart3,
-  TrendingDown, AlertTriangle, CreditCard, Layers
+  TrendingDown, AlertTriangle, CreditCard
 } from 'lucide-react';
 import dayjs from 'dayjs';
 
@@ -59,7 +59,6 @@ export const StaffPage = () => {
   const [isEditStaffOpen,   setIsEditStaffOpen]   = useState(false);
   const [isAddShiftOpen,    setIsAddShiftOpen]    = useState(false);
   const [isAttMarkOpen,     setIsAttMarkOpen]     = useState(false);
-  const [isBulkOpen,        setIsBulkOpen]        = useState(false);
   const [isSalaryOpen,      setIsSalaryOpen]      = useState(false);
   const [editingStaff,      setEditingStaff]      = useState(null);
 
@@ -97,10 +96,8 @@ export const StaffPage = () => {
   });
   const [attForm, setAttForm] = useState({
     userId: '', date: dayjs().format('YYYY-MM-DD'),
-    checkInTime: '09:00', checkOutTime: '18:00', status: 'present', notes: ''
+    checkInTime: dayjs().format('HH:mm'), checkOutTime: '', status: 'present', notes: ''
   });
-  const [bulkDate,        setBulkDate]        = useState(dayjs().format('YYYY-MM-DD'));
-  const [bulkStatus,      setBulkStatus]      = useState('present');
   const [salaryMonth,     setSalaryMonth]     = useState(dayjs().format('YYYY-MM'));
   const [salaryMethod,    setSalaryMethod]    = useState('bank_transfer');
   const [selectedForPay,  setSelectedForPay]  = useState([]); // staffProfileIds
@@ -255,38 +252,68 @@ export const StaffPage = () => {
     } catch (err) { showErr(err.response?.data?.message || 'Failed to record attendance.'); }
   };
 
-  const handleBulkMark = async (e) => {
-    e.preventDefault();
-    try {
-      await api.post(
-        '/staff/attendance/bulk',
-        { date: bulkDate, defaultStatus: bulkStatus },
-        { skipSuccessToast: true }
-      );
-      setIsBulkOpen(false);
-      showMsg(`All staff marked as "${bulkStatus}" for ${dayjs(bulkDate).format('MMM D, YYYY')}.`);
-      fetchAttendance(bulkDate);
-      setAttendanceDate(bulkDate);
-    } catch (err) { showErr('Bulk mark failed.'); }
-  };
+  const currentClockTime = () => dayjs().format('HH:mm');
 
   const handleQuickStatusChange = async (record, newStatus) => {
     try {
+      const needsClockTimes = !['absent', 'on_leave'].includes(newStatus);
+      const clickTime = currentClockTime();
       if (record._id) {
+        const payload = { status: newStatus };
+        if (needsClockTimes && !record.checkInTime) {
+          payload.checkInTime = clickTime;
+        }
+        if (!needsClockTimes) {
+          payload.checkInTime = '';
+          payload.checkOutTime = '';
+        }
         await api.patch(
           `/staff/attendance/${record._id}`,
-          { status: newStatus },
+          payload,
           { skipSuccessToast: true }
         );
       } else {
         await api.post(
           '/staff/attendance',
-          { ...record, status: newStatus },
+          {
+            userId: record.userId,
+            date: record.date || attendanceDate,
+            status: newStatus,
+            checkInTime: needsClockTimes ? clickTime : '',
+            checkOutTime: ''
+          },
           { skipSuccessToast: true }
         );
       }
       fetchAttendance(attendanceDate);
-    } catch (err) { showErr('Status update failed.'); }
+    } catch (err) { showErr(err.response?.data?.message || 'Status update failed.'); }
+  };
+
+  const handleAdminTimeChange = async (record, field, value) => {
+    if (!record?._id) {
+      showErr('Mark attendance status first, then set the clock time.');
+      return;
+    }
+    const nextIn = field === 'checkInTime' ? value : (record.checkInTime || '');
+    const nextOut = field === 'checkOutTime' ? value : (record.checkOutTime || '');
+    if (field === 'checkOutTime' && value && !record.checkInTime) {
+      showErr('Set clock-in time before clock-out.');
+      return;
+    }
+    if (nextIn && nextOut && nextOut < nextIn) {
+      showErr('Clock-out time cannot be earlier than clock-in.');
+      return;
+    }
+    try {
+      await api.patch(
+        `/staff/attendance/${record._id}`,
+        { [field]: value },
+        { skipSuccessToast: true }
+      );
+      fetchAttendance(attendanceDate);
+    } catch (err) {
+      showErr(err.response?.data?.message || 'Failed to update clock time.');
+    }
   };
 
   // ── Salary ──────────────────────────────────────────────────────────────────
@@ -337,14 +364,19 @@ export const StaffPage = () => {
         </div>
         <div className="flex w-full flex-wrap gap-2 sm:w-auto">
           {activeTab === 'attendance' && (
-            <>
-              <Button variant="outline" size="sm" icon={Layers} onClick={() => setIsBulkOpen(true)}>
-                Bulk Mark
-              </Button>
-              <Button variant="primary" size="sm" icon={ClipboardList} onClick={() => setIsAttMarkOpen(true)}>
-                Mark Attendance
-              </Button>
-            </>
+            <Button variant="primary" size="sm" icon={ClipboardList} onClick={() => {
+              setAttForm({
+                userId: '',
+                date: attendanceDate,
+                checkInTime: dayjs().format('HH:mm'),
+                checkOutTime: '',
+                status: 'present',
+                notes: ''
+              });
+              setIsAttMarkOpen(true);
+            }}>
+              Mark Attendance
+            </Button>
           )}
           {activeTab === 'salary' && (
             <>
@@ -506,11 +538,43 @@ export const StaffPage = () => {
                         <td className="py-3 capitalize text-slate-600 text-[11px]">
                           {s.department?.replace(/_/g, ' ')}
                         </td>
-                        <td className="py-3 font-mono font-bold text-emerald-700">
-                          {rec?.checkInTime || '—'}
+                        <td className="py-3">
+                          {rec ? (
+                            <input
+                              type="time"
+                              defaultValue={rec.checkInTime || ''}
+                              key={`in-${rec._id}-${rec.checkInTime || 'empty'}`}
+                              disabled={rec.status === 'absent' || rec.status === 'on_leave'}
+                              onBlur={(e) => {
+                                if (e.target.value !== (rec.checkInTime || '')) {
+                                  handleAdminTimeChange(rec, 'checkInTime', e.target.value);
+                                }
+                              }}
+                              className="w-[7.5rem] rounded-md border border-slate-200 bg-white px-2 py-1 font-mono text-xs font-bold text-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400"
+                              title="Admin can edit clock-in time"
+                            />
+                          ) : (
+                            <span className="font-mono text-slate-400">—</span>
+                          )}
                         </td>
-                        <td className="py-3 font-mono text-slate-500">
-                          {rec?.checkOutTime || '—'}
+                        <td className="py-3">
+                          {rec ? (
+                            <input
+                              type="time"
+                              defaultValue={rec.checkOutTime || ''}
+                              key={`out-${rec._id}-${rec.checkOutTime || 'empty'}`}
+                              disabled={rec.status === 'absent' || rec.status === 'on_leave'}
+                              onBlur={(e) => {
+                                if (e.target.value !== (rec.checkOutTime || '')) {
+                                  handleAdminTimeChange(rec, 'checkOutTime', e.target.value);
+                                }
+                              }}
+                              className="w-[7.5rem] rounded-md border border-slate-200 bg-white px-2 py-1 font-mono text-xs text-slate-600 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400"
+                              title="Admin can edit clock-out time"
+                            />
+                          ) : (
+                            <span className="font-mono text-slate-400">—</span>
+                          )}
                         </td>
                         <td className="py-3 font-semibold text-slate-700">{rec?.workingHours || 0}</td>
                         <td className="py-3">
@@ -977,7 +1041,16 @@ export const StaffPage = () => {
             <Input label="Date" type="date" value={attForm.date}
               onChange={(e) => setAttForm({ ...attForm, date: e.target.value })} />
             <Select label="Status" value={attForm.status}
-              onChange={(e) => setAttForm({ ...attForm, status: e.target.value })}
+              onChange={(e) => {
+                const nextStatus = e.target.value;
+                const needsClockTimes = !['absent', 'on_leave'].includes(nextStatus);
+                setAttForm({
+                  ...attForm,
+                  status: nextStatus,
+                  checkInTime: needsClockTimes ? (attForm.checkInTime || dayjs().format('HH:mm')) : '',
+                  checkOutTime: needsClockTimes ? attForm.checkOutTime : ''
+                });
+              }}
               options={[
                 { label: 'Present',  value: 'present' },
                 { label: 'Absent',   value: 'absent' },
@@ -988,8 +1061,10 @@ export const StaffPage = () => {
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Input label="Clock In" type="time" value={attForm.checkInTime}
+              disabled={['absent', 'on_leave'].includes(attForm.status)}
               onChange={(e) => setAttForm({ ...attForm, checkInTime: e.target.value })} />
             <Input label="Clock Out" type="time" value={attForm.checkOutTime}
+              disabled={['absent', 'on_leave'].includes(attForm.status)}
               onChange={(e) => setAttForm({ ...attForm, checkOutTime: e.target.value })} />
           </div>
           <Input label="Notes" value={attForm.notes}
@@ -998,31 +1073,6 @@ export const StaffPage = () => {
           <div className="flex justify-end gap-3 pt-3">
             <Button variant="secondary" type="button" onClick={() => setIsAttMarkOpen(false)}>Cancel</Button>
             <Button variant="primary" type="submit" disabled={!attForm.userId}>Record</Button>
-          </div>
-        </form>
-      </Modal>
-
-      {/* Bulk Mark Attendance */}
-      <Modal isOpen={isBulkOpen} onClose={() => setIsBulkOpen(false)}
-        title="Bulk Mark Attendance" subtitle="Mark all active staff with one status for a date">
-        <form onSubmit={handleBulkMark} className="space-y-4">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Input label="Date" type="date" value={bulkDate}
-              onChange={(e) => setBulkDate(e.target.value)} />
-            <Select label="Default Status" value={bulkStatus}
-              onChange={(e) => setBulkStatus(e.target.value)}
-              options={[
-                { label: 'Present',  value: 'present' },
-                { label: 'Absent',   value: 'absent' },
-                { label: 'On Leave', value: 'on_leave' }
-              ]} />
-          </div>
-          <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800 font-medium">
-            This will mark all {staff.filter(s => s.status === 'active').length} active staff members as <strong>"{bulkStatus}"</strong> for {dayjs(bulkDate).format('MMM D, YYYY')}. Existing records for today will be overwritten.
-          </div>
-          <div className="flex justify-end gap-3 pt-3">
-            <Button variant="secondary" type="button" onClick={() => setIsBulkOpen(false)}>Cancel</Button>
-            <Button variant="primary" type="submit">Apply Bulk Mark</Button>
           </div>
         </form>
       </Modal>

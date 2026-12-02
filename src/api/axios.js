@@ -40,6 +40,7 @@ const getSuccessMessage = (response) => {
   if (typeof apiMessage === 'string' && apiMessage.trim()) return apiMessage;
   const method = String(response?.config?.method || '').toLowerCase();
   if (method === 'post') return 'Data created successfully.';
+  if (method === 'put' || method === 'patch') return 'Data updated successfully.';
   if (method === 'delete') return 'Data deleted successfully.';
   return 'Data saved successfully.';
 };
@@ -90,6 +91,10 @@ api.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
+const isCredentialAuthRequest = (url = '') => (
+  /\/auth\/(login|register|forgot-password|reset-password)/.test(url)
+);
+
 // Response Interceptor: handle 401 & token refresh
 api.interceptors.response.use(
   (response) => {
@@ -107,7 +112,9 @@ api.interceptors.response.use(
     const originalRequest = error.config;
     const requestUrl = originalRequest?.url || '';
     const skipRefresh = originalRequest?.skipStaffRefresh
-      || /\/auth\/(login|register|refresh|forgot-password|reset-password)/.test(requestUrl);
+      || /\/auth\/(login|register|refresh|forgot-password|reset-password|logout)/.test(requestUrl);
+    let sessionClosed = false;
+
     if (error.response?.status === 401 && originalRequest && !skipRefresh) {
       const requestSessionId = originalRequest.staffSessionId;
       if (!requestSessionId || getStaffSessionId() !== requestSessionId) {
@@ -142,16 +149,25 @@ api.interceptors.response.use(
           return Promise.reject(error);
         }
 
-          originalRequest.headers.Authorization = `Bearer ${accessToken}`;
+        originalRequest.headers.Authorization = `Bearer ${accessToken}`;
         return api(originalRequest);
       } catch (refreshError) {
         if (refreshError.response?.status === 401) {
           invalidateStaffSession(requestSessionId, refreshToken);
+          sessionClosed = true;
         }
+        // Session expired/closed — reject quietly without an error toast.
+        if (sessionClosed) return Promise.reject(refreshError);
       }
     }
 
+    // Do not toast on closed/expired sessions (401), except credential form errors.
+    const suppressSessionToast = error.response?.status === 401
+      && !isCredentialAuthRequest(requestUrl);
+
     if (!originalRequest?.skipToast
+      && !suppressSessionToast
+      && !sessionClosed
       && error.code !== 'ERR_CANCELED'
       && error.code !== 'ECONNABORTED') {
       dispatchToast(

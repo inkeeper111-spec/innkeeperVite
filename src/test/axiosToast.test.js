@@ -26,7 +26,7 @@ describe('API success toast controls', () => {
 
       await api.patch('/other-resource', {});
       expect(toasts).toHaveLength(1);
-      expect(toasts[0]).toMatchObject({ type: 'success', message: 'Data saved successfully.' });
+      expect(toasts[0]).toMatchObject({ type: 'success', message: 'Data updated successfully.' });
     } finally {
       window.removeEventListener('innkeeper:toast', listener);
     }
@@ -48,6 +48,32 @@ describe('API success toast controls', () => {
         message: 'Order placement failed.',
         key: '500:POST:/orders:'
       }]);
+    } finally {
+      window.removeEventListener('innkeeper:toast', listener);
+    }
+  });
+
+  it('does not toast when a closed/expired session returns 401', async () => {
+    api.defaults.adapter = async (config) => {
+      const error = new Error('Unauthorized');
+      error.config = config;
+      error.response = {
+        status: 401,
+        statusText: 'Unauthorized',
+        data: { success: false, message: 'Session expired' },
+        headers: {},
+        config
+      };
+      throw error;
+    };
+
+    const toasts = [];
+    const listener = (event) => toasts.push(event.detail);
+    window.addEventListener('innkeeper:toast', listener);
+
+    try {
+      await expect(api.get('/auth/me', { skipStaffRefresh: true })).rejects.toBeTruthy();
+      expect(toasts).toHaveLength(0);
     } finally {
       window.removeEventListener('innkeeper:toast', listener);
     }
