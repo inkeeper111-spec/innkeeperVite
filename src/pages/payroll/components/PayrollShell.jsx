@@ -97,18 +97,20 @@ const STATUS_COLORS = {
   CL: 'bg-orange-100 text-orange-800'
 };
 
-export function AttendanceCalendar({ monthYear, days, onChangeDay, disabled }) {
+export function AttendanceCalendar({ monthYear, days, onChangeDay, disabled, joiningDate }) {
   const [y, m] = (monthYear || '').split('-').map(Number);
   if (!y || !m) return null;
   const daysInMonth = new Date(y, m, 0).getDate();
   const firstDow = new Date(y, m - 1, 1).getDay();
   const byDate = Object.fromEntries((days || []).map((d) => [d.date, d.status]));
+  const joinKey = joiningDate ? String(joiningDate).slice(0, 10) : '';
 
   const cells = [];
   for (let i = 0; i < firstDow; i += 1) cells.push(null);
   for (let day = 1; day <= daysInMonth; day += 1) {
     const date = `${monthYear}-${String(day).padStart(2, '0')}`;
-    cells.push({ day, date, status: byDate[date] || '' });
+    const notJoined = Boolean(joinKey && date < joinKey);
+    cells.push({ day, date, status: byDate[date] || '', notJoined });
   }
 
   return (
@@ -119,19 +121,25 @@ export function AttendanceCalendar({ monthYear, days, onChangeDay, disabled }) {
       {cells.map((c, idx) => (
         <div key={idx} className="min-h-[64px]">
           {c && (
-            <div className={`rounded-lg border border-slate-200 p-1.5 ${STATUS_COLORS[c.status] || 'bg-white'}`}>
+            <div className={`rounded-lg border border-slate-200 p-1.5 ${
+              c.notJoined ? 'bg-slate-50 text-slate-400' : (STATUS_COLORS[c.status] || 'bg-white')
+            }`}>
               <div className="text-[11px] font-semibold">{c.day}</div>
-              <select
-                disabled={disabled}
-                className="mt-1 w-full rounded border-0 bg-transparent text-[11px] focus:ring-0"
-                value={c.status || ''}
-                onChange={(e) => onChangeDay?.(c.date, e.target.value)}
-              >
-                <option value="">—</option>
-                {['P', 'L', 'EL', 'PL', 'SL', 'CL', 'W', 'H', 'A'].map((s) => (
-                  <option key={s} value={s}>{s}</option>
-                ))}
-              </select>
+              {c.notJoined ? (
+                <p className="mt-1 text-[10px] font-semibold uppercase tracking-wide">Not joined</p>
+              ) : (
+                <select
+                  disabled={disabled}
+                  className="mt-1 w-full rounded border-0 bg-transparent text-[11px] focus:ring-0"
+                  value={c.status || ''}
+                  onChange={(e) => onChangeDay?.(c.date, e.target.value)}
+                >
+                  <option value="">—</option>
+                  {['P', 'L', 'EL', 'PL', 'SL', 'CL', 'W', 'H', 'A'].map((s) => (
+                    <option key={s} value={s}>{s}</option>
+                  ))}
+                </select>
+              )}
             </div>
           )}
         </div>

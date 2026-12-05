@@ -32,7 +32,9 @@ import {
   SlidersHorizontal,
   MapPin,
   BedDouble,
-  Laptop
+  Laptop,
+  Lock,
+  Unlock
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { NestnnLogo } from '../ui/NestnnLogo';
@@ -275,9 +277,23 @@ function findGroupForPath(pathname) {
   return null;
 }
 
+const SIDEBAR_LOCK_KEY = 'nestnn.sidebar.locked';
+
+/* Desktop: show when hovered OR pinned open */
+const deskShow = 'min-[1100px]:hidden min-[1100px]:group-hover/sidebar:block min-[1100px]:group-data-[expanded=true]/sidebar:block';
+const deskInline = 'min-[1100px]:hidden min-[1100px]:group-hover/sidebar:inline min-[1100px]:group-data-[expanded=true]/sidebar:inline';
+const deskRow = 'min-[1100px]:justify-center min-[1100px]:px-0 min-[1100px]:group-hover/sidebar:justify-start min-[1100px]:group-hover/sidebar:px-3 min-[1100px]:group-data-[expanded=true]/sidebar:justify-start min-[1100px]:group-data-[expanded=true]/sidebar:px-3';
+
 /* ───────────────────── component ───────────────────── */
 
-export const Sidebar = ({ isCollapsed, setIsCollapsed, isMobileOpen, setIsMobileOpen }) => {
+export const Sidebar = ({
+  isCollapsed,
+  setIsCollapsed,
+  isMobileOpen,
+  setIsMobileOpen,
+  isLocked = false,
+  setIsLocked
+}) => {
   const { user, hotel } = useAuth();
   const location = useLocation();
   const { unreadCount } = useNotifications();
@@ -295,6 +311,20 @@ export const Sidebar = ({ isCollapsed, setIsCollapsed, isMobileOpen, setIsMobile
     setExpandedGroup((prev) => (prev === key ? null : key));
   }, []);
 
+  const toggleLock = useCallback(() => {
+    if (!setIsLocked) return;
+    setIsLocked((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(SIDEBAR_LOCK_KEY, next ? '1' : '0');
+      } catch {
+        /* ignore storage failures */
+      }
+      setIsCollapsed(!next);
+      return next;
+    });
+  }, [setIsCollapsed, setIsLocked]);
+
   /* build the subscription item with the correct path based on role */
   const subItem = subscriptionItem(user);
 
@@ -306,18 +336,23 @@ export const Sidebar = ({ isCollapsed, setIsCollapsed, isMobileOpen, setIsMobile
     return group;
   });
 
-  /* Desktop open/close is CSS :hover (group-hover/sidebar) — no click needed.
-     Keep React state in sync for any consumers of isCollapsed. */
+  /* Hover expands when unlocked; locked stays open. */
   const syncExpanded = () => {
     if (window.matchMedia('(min-width: 1100px)').matches) setIsCollapsed(false);
   };
   const syncCollapsed = () => {
+    if (isLocked) return;
     if (window.matchMedia('(min-width: 1100px)').matches) setIsCollapsed(true);
   };
 
   return (
     <div
-      className={`group/sidebar fixed inset-y-0 left-0 z-40 w-72 transform transition-transform duration-300 min-[1100px]:inset-y-3 min-[1100px]:left-3 min-[1100px]:w-20 min-[1100px]:hover:w-64 ${
+      data-expanded={isLocked ? 'true' : undefined}
+      className={`group/sidebar fixed inset-y-0 left-0 z-40 w-72 transform transition-[width,transform] duration-300 min-[1100px]:inset-y-3 min-[1100px]:left-3 ${
+        isLocked
+          ? 'min-[1100px]:w-64'
+          : 'min-[1100px]:w-20 min-[1100px]:hover:w-64'
+      } ${
         isMobileOpen ? 'translate-x-0' : '-translate-x-full min-[1100px]:translate-x-0'
       }`}
       onMouseEnter={syncExpanded}
@@ -329,40 +364,54 @@ export const Sidebar = ({ isCollapsed, setIsCollapsed, isMobileOpen, setIsMobile
         className="flex h-[100dvh] w-full flex-col overflow-hidden border border-white/[0.08] bg-gradient-to-b from-[#352219] via-orvelle-sidebar to-[#291810] text-slate-300 shadow-[8px_0_24px_rgba(29,16,11,0.12)] min-[1100px]:h-full min-[1100px]:rounded-2xl"
       >
         {/* Brand Header */}
-        <div className="flex h-[4.5rem] flex-shrink-0 items-center justify-between border-b border-white/[0.08] bg-black/20 px-4 min-[1100px]:justify-center min-[1100px]:group-hover/sidebar:justify-between">
+        <div className="flex h-[4.5rem] flex-shrink-0 items-center justify-between gap-2 border-b border-white/[0.08] bg-black/20 px-3">
           <NestnnLogo size="md" dark className="overflow-hidden min-[1100px]:hidden" />
           <NestnnLogo
             size="md"
             dark
-            className="hidden overflow-hidden min-[1100px]:hidden min-[1100px]:group-hover/sidebar:block"
+            className={`hidden overflow-hidden ${deskShow}`}
           />
           <NestnnLogo
             size="md"
             variant="icon"
             dark
-            className="mx-auto hidden min-[1100px]:block min-[1100px]:group-hover/sidebar:hidden"
+            className={`hidden min-[1100px]:block ${isLocked ? 'min-[1100px]:hidden' : 'min-[1100px]:group-hover/sidebar:hidden'}`}
           />
 
-          <button
-            type="button"
-            onClick={() => setIsMobileOpen(false)}
-            className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-white/10 hover:text-white min-[1100px]:hidden"
-            title="Close navigation"
-          >
-            <ChevronLeft className="h-5 w-5" />
-          </button>
+          <div className="ml-auto flex items-center gap-1">
+            <button
+              type="button"
+              onClick={toggleLock}
+              className={`hidden rounded-lg p-1.5 transition-colors hover:bg-white/10 hover:text-white min-[1100px]:inline-flex ${
+                isLocked ? 'bg-amber-400/15 text-amber-200' : 'text-slate-400'
+              }`}
+              title={isLocked ? 'Unlock sidebar' : 'Lock sidebar open'}
+              aria-pressed={isLocked}
+              aria-label={isLocked ? 'Unlock sidebar' : 'Lock sidebar open'}
+            >
+              {isLocked ? <Lock className="h-4 w-4" /> : <Unlock className="h-4 w-4" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsMobileOpen(false)}
+              className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-white/10 hover:text-white min-[1100px]:hidden"
+              title="Close navigation"
+            >
+              <ChevronLeft className="h-5 w-5" />
+            </button>
+          </div>
         </div>
 
-        {/* Hotel Context Badge — desktop: only while hovered */}
+        {/* Hotel Context Badge — desktop: while hovered or locked */}
         {hotel && (
-          <div className="border-b border-white/[0.07] bg-white/[0.03] px-4 py-3 min-[1100px]:hidden min-[1100px]:group-hover/sidebar:block">
+          <div className={`border-b border-white/[0.07] bg-white/[0.03] px-4 py-3 ${deskShow}`}>
             <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400">Property</p>
             <p className="mt-0.5 truncate text-xs font-semibold text-white/90">{hotel.name}</p>
           </div>
         )}
 
-        {/* Navigation */}
-        <nav className="flex-1 overflow-y-auto px-3 py-3" style={{ scrollbarWidth: 'none' }}>
+        {/* Navigation — thin scrollbar; parent scrolls long menus fully */}
+        <nav className="sidebar-nav min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 py-3">
           {standaloneItems
             .filter((item) => canSeeItem(item, user, hotel))
             .map((item) => {
@@ -375,7 +424,7 @@ export const Sidebar = ({ isCollapsed, setIsCollapsed, isMobileOpen, setIsMobile
                   onClick={() => setIsMobileOpen(false)}
                   title={item.label}
                   className={({ isActive }) =>
-                    `flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium transition-all min-[1100px]:justify-center min-[1100px]:px-0 min-[1100px]:group-hover/sidebar:justify-start min-[1100px]:group-hover/sidebar:px-3 ${
+                    `flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium transition-all ${deskRow} ${
                       isActive
                         ? 'bg-amber-400/[0.12] font-semibold text-amber-200'
                         : 'text-slate-400 hover:bg-white/[0.05] hover:text-white'
@@ -383,7 +432,7 @@ export const Sidebar = ({ isCollapsed, setIsCollapsed, isMobileOpen, setIsMobile
                   }
                 >
                   <Icon className="h-[18px] w-[18px] flex-shrink-0" />
-                  <span className="truncate min-[1100px]:hidden min-[1100px]:group-hover/sidebar:inline">
+                  <span className={`truncate ${deskInline}`}>
                     {item.label}
                   </span>
                 </NavLink>
@@ -405,64 +454,66 @@ export const Sidebar = ({ isCollapsed, setIsCollapsed, isMobileOpen, setIsMobile
                     type="button"
                     onClick={() => toggleGroup(group.key)}
                     title={group.label}
-                    className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium transition-all min-[1100px]:justify-center min-[1100px]:px-0 min-[1100px]:group-hover/sidebar:justify-start min-[1100px]:group-hover/sidebar:px-3 ${
+                    className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium transition-all ${deskRow} ${
                       hasActiveChild && !isExpanded
                         ? 'bg-amber-400/[0.07] text-amber-200'
                         : 'text-slate-400 hover:bg-white/[0.05] hover:text-white'
                     }`}
                   >
                     <GroupIcon className="h-[18px] w-[18px] flex-shrink-0" />
-                    <span className="flex-1 truncate text-left min-[1100px]:hidden min-[1100px]:group-hover/sidebar:inline">
+                    <span className={`flex-1 truncate text-left ${deskInline}`}>
                       {group.label}
                     </span>
                     {group.key === 'settings' && unreadCount > 0 && !isExpanded && (
-                      <span className="ml-auto flex h-4 w-4 items-center justify-center rounded-full bg-rose-500 text-[9px] font-extrabold leading-none text-white min-[1100px]:absolute min-[1100px]:-right-1 min-[1100px]:-top-1 min-[1100px]:group-hover/sidebar:static">
+                      <span className={`ml-auto flex h-4 w-4 items-center justify-center rounded-full bg-rose-500 text-[9px] font-extrabold leading-none text-white min-[1100px]:absolute min-[1100px]:-right-1 min-[1100px]:-top-1 min-[1100px]:group-hover/sidebar:static min-[1100px]:group-data-[expanded=true]/sidebar:static`}>
                         {unreadCount > 9 ? '9+' : unreadCount}
                       </span>
                     )}
                     <ChevronDown
-                      className={`h-3.5 w-3.5 flex-shrink-0 text-slate-500 transition-transform duration-200 min-[1100px]:hidden min-[1100px]:group-hover/sidebar:inline ${
+                      className={`h-3.5 w-3.5 flex-shrink-0 text-slate-500 transition-transform duration-200 ${deskInline} ${
                         isExpanded ? 'rotate-0' : '-rotate-90'
                       }`}
                     />
                   </button>
 
                   <div
-                    className={`overflow-hidden transition-all duration-200 ${
-                      isExpanded ? 'max-h-[500px] opacity-100' : 'max-h-0 opacity-0'
-                    } min-[1100px]:max-h-0 min-[1100px]:opacity-0 ${
+                    className={`grid transition-[grid-template-rows,opacity] duration-200 ${
+                      isExpanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+                    } min-[1100px]:grid-rows-[0fr] min-[1100px]:opacity-0 ${
                       isExpanded
-                        ? 'min-[1100px]:group-hover/sidebar:max-h-[500px] min-[1100px]:group-hover/sidebar:opacity-100'
+                        ? 'min-[1100px]:group-hover/sidebar:grid-rows-[1fr] min-[1100px]:group-hover/sidebar:opacity-100 min-[1100px]:group-data-[expanded=true]/sidebar:grid-rows-[1fr] min-[1100px]:group-data-[expanded=true]/sidebar:opacity-100'
                         : ''
                     }`}
                   >
-                    <div className="ml-3 space-y-px border-l border-white/[0.08] py-0.5 pl-2.5">
-                      {visibleItems.map((item) => {
-                        const Icon = item.icon;
-                        const isNotifications = item.to === '/notifications';
-                        return (
-                          <NavLink
-                            key={item.to}
-                            to={item.to}
-                            onClick={() => setIsMobileOpen(false)}
-                            className={({ isActive }) =>
-                              `flex items-center gap-2.5 rounded-md px-2.5 py-[7px] text-[13px] font-medium transition-all ${
-                                isActive || isNavItemActive(location.pathname, item)
-                                  ? 'bg-amber-400/[0.10] font-semibold text-amber-200'
-                                  : 'text-slate-400 hover:bg-white/[0.05] hover:text-white'
-                              }`
-                            }
-                          >
-                            <Icon className="h-4 w-4 flex-shrink-0" />
-                            <span className="truncate">{item.label}</span>
-                            {isNotifications && unreadCount > 0 && (
-                              <span className="ml-auto rounded-full bg-rose-500 px-1.5 py-0.5 text-[9px] font-extrabold leading-none text-white">
-                                {unreadCount}
-                              </span>
-                            )}
-                          </NavLink>
-                        );
-                      })}
+                    <div className="min-h-0 overflow-hidden">
+                      <div className="ml-3 space-y-px border-l border-white/[0.08] py-0.5 pl-2.5">
+                        {visibleItems.map((item) => {
+                          const Icon = item.icon;
+                          const isNotifications = item.to === '/notifications';
+                          return (
+                            <NavLink
+                              key={item.to}
+                              to={item.to}
+                              onClick={() => setIsMobileOpen(false)}
+                              className={({ isActive }) =>
+                                `flex items-center gap-2.5 rounded-md px-2.5 py-[7px] text-[13px] font-medium transition-all ${
+                                  isActive || isNavItemActive(location.pathname, item)
+                                    ? 'bg-amber-400/[0.10] font-semibold text-amber-200'
+                                    : 'text-slate-400 hover:bg-white/[0.05] hover:text-white'
+                                }`
+                              }
+                            >
+                              <Icon className="h-4 w-4 flex-shrink-0" />
+                              <span className="truncate">{item.label}</span>
+                              {isNotifications && unreadCount > 0 && (
+                                <span className="ml-auto rounded-full bg-rose-500 px-1.5 py-0.5 text-[9px] font-extrabold leading-none text-white">
+                                  {unreadCount}
+                                </span>
+                              )}
+                            </NavLink>
+                          );
+                        })}
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -472,12 +523,12 @@ export const Sidebar = ({ isCollapsed, setIsCollapsed, isMobileOpen, setIsMobile
         </nav>
 
         {/* Footer profile (Sign Out lives in the header user menu) */}
-        <div className="border-t border-white/[0.08] bg-black/15 p-3">
-          <div className="flex items-center gap-3 px-2 py-1 min-[1100px]:justify-center min-[1100px]:px-0 min-[1100px]:group-hover/sidebar:justify-start min-[1100px]:group-hover/sidebar:px-2">
+        <div className="flex-shrink-0 border-t border-white/[0.08] bg-black/15 p-3">
+          <div className={`flex items-center gap-3 px-2 py-1 min-[1100px]:justify-center min-[1100px]:px-0 min-[1100px]:group-hover/sidebar:justify-start min-[1100px]:group-hover/sidebar:px-2 min-[1100px]:group-data-[expanded=true]/sidebar:justify-start min-[1100px]:group-data-[expanded=true]/sidebar:px-2`}>
             <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full border border-amber-300/30 bg-amber-400/10 text-[11px] font-bold uppercase text-amber-200">
               {user?.name?.charAt(0) || 'U'}
             </div>
-            <div className="min-w-0 flex-1 min-[1100px]:hidden min-[1100px]:group-hover/sidebar:block">
+            <div className={`min-w-0 flex-1 ${deskShow}`}>
               <p className="truncate text-xs font-semibold text-white">{user?.name}</p>
               <p className="truncate text-[10px] font-medium uppercase text-slate-400">
                 {user?.role?.replace(/_/g, ' ')}

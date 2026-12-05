@@ -39,7 +39,7 @@ describe('Button component', () => {
     expect(btn).toBeDisabled();
     expect(btn).toHaveAttribute('aria-busy', 'true');
     expect(btn.querySelector('[aria-label="Loading"]')).not.toBeNull();
-    expect(screen.getByRole('img', { name: 'Nestnn' })).toBeInTheDocument();
+    expect(btn.querySelector('.truckWrapper')).not.toBeNull();
   });
 
   it('does not call onClick when disabled', async () => {
@@ -401,10 +401,10 @@ describe('LoadingSpinner component', () => {
     expect(screen.getByText('Aggregating analytics...')).toBeInTheDocument();
   });
 
-  it('renders SVG spinner icon', () => {
+  it('renders truck loader animation', () => {
     const { container } = render(<LoadingSpinner />);
     expect(container.querySelector('svg')).not.toBeNull();
-    expect(screen.getByRole('img', { name: 'Nestnn' })).toBeInTheDocument();
+    expect(container.querySelector('.truckWrapper')).not.toBeNull();
   });
 
   it('renders without text when text is empty string', () => {
@@ -417,10 +417,12 @@ describe('DataSkeleton component', () => {
   it('renders an accessible table-shaped loading state', () => {
     render(<DataSkeleton rows={3} columns={4} label="Loading guests" />);
     expect(screen.getByRole('status', { name: 'Loading guests' })).toBeInTheDocument();
+    expect(document.querySelector('.truckWrapper')).not.toBeNull();
   });
 
-  it('renders responsive card placeholders', () => {
-    render(<DataSkeleton variant="cards" rows={2} label="Loading rooms" />);
-    expect(screen.getByRole('status', { name: 'Loading rooms' }).children).toHaveLength(2);
+  it('renders the shared truck loader for card placeholders', () => {
+    const { container } = render(<DataSkeleton variant="cards" rows={2} label="Loading rooms" />);
+    expect(screen.getByRole('status', { name: 'Loading rooms' })).toBeInTheDocument();
+    expect(container.querySelector('.truckWrapper')).not.toBeNull();
   });
 });

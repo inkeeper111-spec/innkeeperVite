@@ -1,5 +1,5 @@
-import React from 'react';
-import { NestnnLogo } from './NestnnLogo';
+import React, { useState } from 'react';
+import { TruckLoader } from './TruckLoader';
 
 export const Button = ({
   children,
@@ -9,8 +9,13 @@ export const Button = ({
   disabled = false,
   className = '',
   icon: Icon,
+  onClick,
+  type = 'button',
   ...props
 }) => {
+  const [pending, setPending] = useState(false);
+  const isLoading = Boolean(loading || pending);
+
   const baseStyles = 'inline-flex items-center justify-center font-medium rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed select-none';
 
   const variants = {
@@ -29,18 +34,30 @@ export const Button = ({
     lg: 'text-base px-5 py-2.5 gap-2.5'
   };
 
+  const handleClick = async (event) => {
+    if (!onClick || isLoading || disabled) return;
+    const result = onClick(event);
+    if (result && typeof result.then === 'function') {
+      setPending(true);
+      try {
+        await result;
+      } finally {
+        setPending(false);
+      }
+    }
+  };
+
   return (
     <button
+      type={type}
       className={`${baseStyles} ${variants[variant] || variants.primary} ${sizes[size]} ${className}`}
-      disabled={disabled || loading}
-      aria-busy={loading || undefined}
+      disabled={disabled || isLoading}
+      aria-busy={isLoading || undefined}
       {...props}
+      onClick={onClick ? handleClick : props.onClick}
     >
-      {loading ? (
-        <span className="relative grid h-5 w-5 shrink-0 place-items-center" role="status" aria-label="Loading">
-          <span className="absolute inset-0 rounded-full border-2 border-current/30 border-t-current animate-spin" />
-          <NestnnLogo variant="icon" size="xs" className="!h-3 !w-3 !rounded-full !bg-transparent !p-0" />
-        </span>
+      {isLoading ? (
+        <TruckLoader size="sm" className="is-inline" label="Loading" />
       ) : Icon ? (
         <Icon className="w-4 h-4" />
       ) : null}

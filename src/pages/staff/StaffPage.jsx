@@ -67,6 +67,7 @@ export const StaffPage = () => {
     name: '', email: '', password: '', role: 'receptionist',
     department: 'front_desk', designation: 'Front Desk Agent', phone: '',
     employeeId: '', joiningDate: dayjs().format('YYYY-MM-DD'),
+    defaultCheckInTime: '09:00', defaultCheckOutTime: '18:00',
     salary: 3500, allowances: 0, fixedDeductions: 0
   });
   const [editForm,  setEditForm]  = useState({});
@@ -194,6 +195,7 @@ export const StaffPage = () => {
           name: '', email: '', password: '', role: 'receptionist',
           department: 'front_desk', designation: 'Front Desk Agent', phone: '',
           employeeId: '', joiningDate: dayjs().format('YYYY-MM-DD'),
+          defaultCheckInTime: '09:00', defaultCheckOutTime: '18:00',
           salary: 3500, allowances: 0, fixedDeductions: 0
         });
         showMsg(`${staffForm.name} onboarded successfully.`);
@@ -232,6 +234,9 @@ export const StaffPage = () => {
       salary:      s.salary,
       allowances:  s.allowances || 0,
       fixedDeductions: s.fixedDeductions || 0,
+      joiningDate: s.joiningDate ? dayjs(s.joiningDate).format('YYYY-MM-DD') : '',
+      defaultCheckInTime: s.defaultCheckInTime || '',
+      defaultCheckOutTime: s.defaultCheckOutTime || '',
       status:      s.status,
       address:     s.address || '',
       resignationDate: s.resignationDate ? dayjs(s.resignationDate).format('YYYY-MM-DD') : '',
@@ -239,6 +244,19 @@ export const StaffPage = () => {
       terminationReason: s.terminationReason || ''
     });
     setIsEditStaffOpen(true);
+  };
+
+  const staffClockDefaults = (userId) => {
+    const profile = staff.find((entry) => String(entry.userId?._id || entry.userId) === String(userId));
+    return {
+      checkInTime: profile?.defaultCheckInTime || '',
+      checkOutTime: profile?.defaultCheckOutTime || ''
+    };
+  };
+
+  const hasJoinedByDate = (profile, date) => {
+    if (!profile?.joiningDate) return true;
+    return !dayjs(date).isBefore(dayjs(profile.joiningDate), 'day');
   };
 
   // ── Attendance ──────────────────────────────────────────────────────────────
@@ -252,16 +270,17 @@ export const StaffPage = () => {
     } catch (err) { showErr(err.response?.data?.message || 'Failed to record attendance.'); }
   };
 
-  const currentClockTime = () => dayjs().format('HH:mm');
-
   const handleQuickStatusChange = async (record, newStatus) => {
     try {
       const needsClockTimes = !['absent', 'on_leave'].includes(newStatus);
-      const clickTime = currentClockTime();
+      const defaults = staffClockDefaults(record.userId);
       if (record._id) {
         const payload = { status: newStatus };
         if (needsClockTimes && !record.checkInTime) {
-          payload.checkInTime = clickTime;
+          payload.checkInTime = defaults.checkInTime || dayjs().format('HH:mm');
+        }
+        if (needsClockTimes && !record.checkOutTime && defaults.checkOutTime) {
+          payload.checkOutTime = defaults.checkOutTime;
         }
         if (!needsClockTimes) {
           payload.checkInTime = '';
@@ -279,8 +298,8 @@ export const StaffPage = () => {
             userId: record.userId,
             date: record.date || attendanceDate,
             status: newStatus,
-            checkInTime: needsClockTimes ? clickTime : '',
-            checkOutTime: ''
+            checkInTime: needsClockTimes ? (defaults.checkInTime || dayjs().format('HH:mm')) : '',
+            checkOutTime: needsClockTimes ? (defaults.checkOutTime || '') : ''
           },
           { skipSuccessToast: true }
         );
@@ -368,7 +387,7 @@ export const StaffPage = () => {
               setAttForm({
                 userId: '',
                 date: attendanceDate,
-                checkInTime: dayjs().format('HH:mm'),
+                checkInTime: '',
                 checkOutTime: '',
                 status: 'present',
                 notes: ''
@@ -532,14 +551,17 @@ export const StaffPage = () => {
                 <tbody className="divide-y divide-slate-100">
                   {staffWithAttendance.map((s) => {
                     const rec = s.attendanceRecord;
+                    const joined = hasJoinedByDate(s, attendanceDate);
                     return (
-                      <tr key={s._id} className="hover:bg-slate-50 transition-colors">
+                      <tr key={s._id} className={`transition-colors ${joined ? 'hover:bg-slate-50' : 'bg-slate-50/70'}`}>
                         <td className="py-3 font-bold text-slate-900">{s.userId?.name}</td>
                         <td className="py-3 capitalize text-slate-600 text-[11px]">
                           {s.department?.replace(/_/g, ' ')}
                         </td>
                         <td className="py-3">
-                          {rec ? (
+                          {!joined ? (
+                            <span className="font-mono text-slate-400">—</span>
+                          ) : rec ? (
                             <input
                               type="time"
                               defaultValue={rec.checkInTime || ''}
@@ -558,7 +580,9 @@ export const StaffPage = () => {
                           )}
                         </td>
                         <td className="py-3">
-                          {rec ? (
+                          {!joined ? (
+                            <span className="font-mono text-slate-400">—</span>
+                          ) : rec ? (
                             <input
                               type="time"
                               defaultValue={rec.checkOutTime || ''}
@@ -576,9 +600,11 @@ export const StaffPage = () => {
                             <span className="font-mono text-slate-400">—</span>
                           )}
                         </td>
-                        <td className="py-3 font-semibold text-slate-700">{rec?.workingHours || 0}</td>
+                        <td className="py-3 font-semibold text-slate-700">{joined ? (rec?.workingHours || 0) : '—'}</td>
                         <td className="py-3">
-                          {rec ? (
+                          {!joined ? (
+                            <span className="text-[11px] font-bold uppercase tracking-wide text-slate-400">Not joined</span>
+                          ) : rec ? (
                             <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full border capitalize ${STATUS_COLORS[rec.status] || ''}`}>
                               {rec.status.replace(/_/g, ' ')}
                             </span>
@@ -586,25 +612,30 @@ export const StaffPage = () => {
                             <span className="text-[11px] text-slate-400 italic">Not marked</span>
                           )}
                         </td>
-                        <td className="py-3 text-slate-400 text-[11px]">{rec?.notes || '—'}</td>
+                        <td className="py-3 text-slate-400 text-[11px]">{joined ? (rec?.notes || '—') : '—'}</td>
                         <td className="py-3 text-right">
-                          <div className="flex justify-end gap-1 flex-wrap">
-                            {['present','absent','late','half_day','on_leave'].map((st) => (
-                              <button key={st}
-                                onClick={() => handleQuickStatusChange(
-                                  rec || { userId: s.userId?._id, date: attendanceDate },
-                                  st
-                                )}
-                                className={`text-[10px] font-bold px-1.5 py-0.5 rounded border transition-colors capitalize ${
-                                  rec?.status === st
-                                    ? STATUS_COLORS[st]
-                                    : 'bg-slate-50 text-slate-500 border-slate-200 hover:bg-slate-100'
-                                }`}
-                              >
-                                {st.replace(/_/g, ' ')}
-                              </button>
-                            ))}
-                          </div>
+                          {joined ? (
+                            <div className="flex justify-end gap-1 flex-wrap">
+                              {['present','absent','late','half_day','on_leave'].map((st) => (
+                                <button key={st}
+                                  type="button"
+                                  onClick={() => handleQuickStatusChange(
+                                    rec || { userId: s.userId?._id, date: attendanceDate },
+                                    st
+                                  )}
+                                  className={`text-[10px] font-bold px-1.5 py-0.5 rounded border transition-colors capitalize ${
+                                    rec?.status === st
+                                      ? STATUS_COLORS[st]
+                                      : 'bg-slate-50 text-slate-500 border-slate-200 hover:bg-slate-100'
+                                  }`}
+                                >
+                                  {st.replace(/_/g, ' ')}
+                                </button>
+                              ))}
+                            </div>
+                          ) : (
+                            <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Disabled</span>
+                          )}
                         </td>
                       </tr>
                     );
@@ -903,6 +934,12 @@ export const StaffPage = () => {
               onChange={(e) => setStaffForm({ ...staffForm, joiningDate: e.target.value })} />
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Input label="Default check-in" type="time" value={staffForm.defaultCheckInTime}
+              onChange={(e) => setStaffForm({ ...staffForm, defaultCheckInTime: e.target.value })} />
+            <Input label="Default check-out" type="time" value={staffForm.defaultCheckOutTime}
+              onChange={(e) => setStaffForm({ ...staffForm, defaultCheckOutTime: e.target.value })} />
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Select label="Department" required value={staffForm.department}
               onChange={(e) => setStaffForm({ ...staffForm, department: e.target.value })}
               options={departmentOptions} />
@@ -971,6 +1008,8 @@ export const StaffPage = () => {
               options={departmentOptions} />
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <DatePicker label="Joining Date" required value={editForm.joiningDate || ''}
+              onChange={(e) => setEditForm({ ...editForm, joiningDate: e.target.value })} />
             <Select label="Employment Status" value={editForm.status || 'active'}
               onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}
               options={[
@@ -988,6 +1027,12 @@ export const StaffPage = () => {
               <Input label="Designation" value={editForm.designation || ''}
                 onChange={(e) => setEditForm({ ...editForm, designation: e.target.value })} />
             )}
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Input label="Default check-in" type="time" value={editForm.defaultCheckInTime || ''}
+              onChange={(e) => setEditForm({ ...editForm, defaultCheckInTime: e.target.value })} />
+            <Input label="Default check-out" type="time" value={editForm.defaultCheckOutTime || ''}
+              onChange={(e) => setEditForm({ ...editForm, defaultCheckOutTime: e.target.value })} />
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Input label="Basic Salary" type="number" value={editForm.salary || 0}
@@ -1028,15 +1073,35 @@ export const StaffPage = () => {
       <Modal isOpen={isAttMarkOpen} onClose={() => setIsAttMarkOpen(false)}
         title="Record Attendance" subtitle="Mark attendance for a specific staff member">
         <form onSubmit={handleMarkAttendance} className="space-y-4">
-          <Select label="Staff Member" required value={attForm.userId}
-            onChange={(e) => setAttForm({ ...attForm, userId: e.target.value })}>
-            <option value="">-- Select Employee --</option>
-            {staff.map((s) => (
-              <option key={s.userId?._id} value={s.userId?._id}>
-                {s.userId?.name} — {s.department?.replace(/_/g, ' ')}
-              </option>
-            ))}
-          </Select>
+          <Select
+            label="Staff Member"
+            required
+            value={attForm.userId}
+            onChange={(e) => {
+              const userId = e.target.value;
+              const defaults = staffClockDefaults(userId);
+              const profile = staff.find((entry) => String(entry.userId?._id) === String(userId));
+              const needsClockTimes = !['absent', 'on_leave'].includes(attForm.status);
+              setAttForm({
+                ...attForm,
+                userId,
+                checkInTime: needsClockTimes
+                  ? (defaults.checkInTime || attForm.checkInTime || dayjs().format('HH:mm'))
+                  : '',
+                checkOutTime: needsClockTimes ? (defaults.checkOutTime || '') : '',
+                date: hasJoinedByDate(profile, attForm.date)
+                  ? attForm.date
+                  : (profile?.joiningDate ? dayjs(profile.joiningDate).format('YYYY-MM-DD') : attForm.date)
+              });
+            }}
+            options={[
+              { label: '-- Select Employee --', value: '' },
+              ...staff.map((s) => ({
+                label: `${s.userId?.name} — ${s.department?.replace(/_/g, ' ')}`,
+                value: s.userId?._id
+              }))
+            ]}
+          />
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Input label="Date" type="date" value={attForm.date}
               onChange={(e) => setAttForm({ ...attForm, date: e.target.value })} />
@@ -1044,11 +1109,16 @@ export const StaffPage = () => {
               onChange={(e) => {
                 const nextStatus = e.target.value;
                 const needsClockTimes = !['absent', 'on_leave'].includes(nextStatus);
+                const defaults = staffClockDefaults(attForm.userId);
                 setAttForm({
                   ...attForm,
                   status: nextStatus,
-                  checkInTime: needsClockTimes ? (attForm.checkInTime || dayjs().format('HH:mm')) : '',
-                  checkOutTime: needsClockTimes ? attForm.checkOutTime : ''
+                  checkInTime: needsClockTimes
+                    ? (attForm.checkInTime || defaults.checkInTime || dayjs().format('HH:mm'))
+                    : '',
+                  checkOutTime: needsClockTimes
+                    ? (attForm.checkOutTime || defaults.checkOutTime || '')
+                    : ''
                 });
               }}
               options={[

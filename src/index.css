@@ -413,3 +413,196 @@ canvas {
     font-size: 9pt;
   }
 }
+
+/* Sidebar nav scrollbar — thin, visible, scrolls full menu lists */
+.sidebar-nav {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.28) transparent;
+}
+
+.sidebar-nav::-webkit-scrollbar {
+  width: 6px;
+}
+
+.sidebar-nav::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sidebar-nav::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.28);
+  border-radius: 999px;
+}
+
+.sidebar-nav::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.42);
+}
+
+/* Delivery truck loader — Uiverse.io by vinodjangid07 */
+.truck-loader {
+  width: fit-content;
+  height: fit-content;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+.truck-loader__text {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #786b60;
+}
+
+.truck-loader .loader {
+  width: fit-content;
+  height: fit-content;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.truck-loader .truckWrapper {
+  width: 200px;
+  height: 100px;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  align-items: center;
+  justify-content: flex-end;
+  overflow-x: hidden;
+}
+
+.truck-loader .truckBody {
+  width: 130px;
+  height: fit-content;
+  margin-bottom: 6px;
+  animation: truck-loader-motion 1s linear infinite;
+}
+
+@keyframes truck-loader-motion {
+  0% { transform: translateY(0px); }
+  50% { transform: translateY(3px); }
+  100% { transform: translateY(0px); }
+}
+
+.truck-loader .truckTires {
+  width: 130px;
+  height: fit-content;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0px 10px 0px 15px;
+  position: absolute;
+  bottom: 0;
+}
+
+.truck-loader .truckTires svg {
+  width: 24px;
+}
+
+.truck-loader .road {
+  width: 100%;
+  height: 1.5px;
+  background-color: #282828;
+  position: relative;
+  bottom: 0;
+  align-self: flex-end;
+  border-radius: 3px;
+}
+
+.truck-loader .road::before {
+  content: "";
+  position: absolute;
+  width: 20px;
+  height: 100%;
+  background-color: #282828;
+  right: -50%;
+  border-radius: 3px;
+  animation: truck-loader-road 1.4s linear infinite;
+  border-left: 10px solid white;
+}
+
+.truck-loader .road::after {
+  content: "";
+  position: absolute;
+  width: 10px;
+  height: 100%;
+  background-color: #282828;
+  right: -65%;
+  border-radius: 3px;
+  animation: truck-loader-road 1.4s linear infinite;
+  border-left: 4px solid white;
+}
+
+.truck-loader .lampPost {
+  position: absolute;
+  bottom: 0;
+  right: -90%;
+  height: 90px;
+  animation: truck-loader-road 1.4s linear infinite;
+}
+
+@keyframes truck-loader-road {
+  0% { transform: translateX(0px); }
+  100% { transform: translateX(-350px); }
+}
+
+.truck-loader.is-sm .truckWrapper {
+  width: 72px;
+  height: 36px;
+}
+
+.truck-loader.is-sm .truckBody {
+  width: 46px;
+  margin-bottom: 2px;
+}
+
+.truck-loader.is-sm .truckTires {
+  width: 46px;
+  padding: 0 3px 0 5px;
+}
+
+.truck-loader.is-sm .truckTires svg {
+  width: 9px;
+}
+
+.truck-loader.is-sm .lampPost {
+  height: 32px;
+}
+
+.truck-loader.is-sm .road {
+  height: 1px;
+}
+
+.truck-loader.is-lg .truckWrapper {
+  width: 260px;
+  height: 130px;
+}
+
+.truck-loader.is-lg .truckBody {
+  width: 168px;
+  margin-bottom: 8px;
+}
+
+.truck-loader.is-lg .truckTires {
+  width: 168px;
+  padding: 0 12px 0 18px;
+}
+
+.truck-loader.is-lg .truckTires svg {
+  width: 30px;
+}
+
+.truck-loader.is-lg .lampPost {
+  height: 116px;
+}
+
+.truck-loader.is-inline {
+  display: inline-flex;
+}
+
+.truck-loader.is-inline .truck-loader__text {
+  display: none;
+}

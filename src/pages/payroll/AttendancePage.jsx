@@ -16,6 +16,7 @@ export default function AttendancePage() {
   const [summary, setSummary] = useState(null);
   const [confirmPresent, setConfirmPresent] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [joiningDate, setJoiningDate] = useState('');
 
   const staffOptions = useMemo(
     () => list.map((r) => ({ _id: r.staffId, employeeId: r.employeeId, name: r.name, userId: { name: r.name } })),
@@ -23,11 +24,20 @@ export default function AttendancePage() {
   );
 
   const canEdit = cutoff?.status === 'in_window';
+  const selectedJoiningDate = joiningDate
+    || String(list.find((r) => String(r.staffId) === String(staffId))?.joiningDate || '').slice(0, 10);
+  const joinKey = selectedJoiningDate ? selectedJoiningDate.slice(0, 10) : '';
 
   const loadList = async () => {
     const r = await payrollApi.attendanceList(monthYear);
-    setList(r.data.data || []);
+    const nextList = r.data.data || [];
+    setList(nextList);
     setCutoff(r.data.cutoff);
+    setStaffId((current) => (
+      current && nextList.some((row) => String(row.staffId) === String(current))
+        ? current
+        : ''
+    ));
   };
 
   useEffect(() => { loadList(); }, [monthYear]);
@@ -37,6 +47,7 @@ export default function AttendancePage() {
     const r = await payrollApi.getAttendance(id, monthYear);
     setCutoff(r.data.data.cutoff);
     setSummary(r.data.data.summary);
+    setJoiningDate(String(r.data.data.joiningDate || '').slice(0, 10));
     const mapped = (r.data.data.rows || []).map((row) => ({
       date: String(row.attendanceDate).slice(0, 10),
       status: row.status
@@ -44,9 +55,17 @@ export default function AttendancePage() {
     setDays(mapped);
   };
 
-  useEffect(() => { if (staffId) loadStaff(staffId); }, [staffId, monthYear]);
+  useEffect(() => {
+    if (staffId) loadStaff(staffId);
+    else {
+      setDays([]);
+      setSummary(null);
+      setJoiningDate('');
+    }
+  }, [staffId, monthYear]);
 
   const onChangeDay = (date, status) => {
+    if (joinKey && date < joinKey) return;
     setDays((prev) => {
       const rest = prev.filter((d) => d.date !== date);
       if (!status) return rest;
@@ -60,6 +79,7 @@ export default function AttendancePage() {
     const next = [];
     for (let d = 1; d <= dim; d += 1) {
       const date = `${monthYear}-${String(d).padStart(2, '0')}`;
+      if (joinKey && date < joinKey) continue;
       const existing = days.find((x) => x.date === date);
       if (existing && ['W', 'H', 'L'].includes(existing.status)) next.push(existing);
       else next.push({ date, status: 'P' });
@@ -122,7 +142,13 @@ export default function AttendancePage() {
           </div>
           {staffId ? (
             <>
-              <AttendanceCalendar monthYear={monthYear} days={days} onChangeDay={onChangeDay} disabled={!canEdit} />
+              <AttendanceCalendar
+                monthYear={monthYear}
+                days={days}
+                onChangeDay={onChangeDay}
+                disabled={!canEdit}
+                joiningDate={joinKey}
+              />
               {summary && (
                 <p className="mt-4 text-xs text-slate-500">
                   Payable days ≈ {summary.payableDays} (P {summary.present} + leave {summary.leave} + W {summary.weekOff} + H {summary.holiday}); LOP {summary.lop}
