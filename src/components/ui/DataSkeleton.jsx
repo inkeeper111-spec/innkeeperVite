@@ -1,9 +1,7 @@
 import React from 'react';
 import { TruckLoader } from './TruckLoader';
 
-/**
- * Shared loading placeholder. Uses the app-wide truck loader animation.
- */
+/** Shared loading placeholder using the app-wide truck loader. */
 export const DataSkeleton = ({
   variant = 'table',
   rows = 5,
