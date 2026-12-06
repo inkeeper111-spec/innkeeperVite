@@ -8,6 +8,7 @@ import { Modal } from '../../components/ui/Modal';
 import { Input } from '../../components/ui/Input';
 import { PhoneInput } from '../../components/ui/PhoneInput';
 import { Select } from '../../components/ui/Select';
+import { TimePicker } from '../../components/ui/TimePicker';
 import { DataSkeleton } from '../../components/ui/DataSkeleton';
 import { ReservationCheckoutModal } from '../../components/ui/ReservationCheckoutModal';
 import { useAuth } from '../../contexts/AuthContext';
@@ -796,8 +797,7 @@ export const ReservationsPage = () => {
             <div>
               <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Standard Check-In</p>
               {canOverrideCheckInTime ? (
-                <Input
-                  type="time"
+                <TimePicker
                   aria-label="Custom check-in time"
                   value={bookingForm.checkInTime}
                   onChange={(e) => setBookingForm((current) => ({ ...current, checkInTime: e.target.value }))}
@@ -809,8 +809,7 @@ export const ReservationsPage = () => {
             <div>
               <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Standard Check-Out</p>
               {canOverrideCheckOutTime ? (
-                <Input
-                  type="time"
+                <TimePicker
                   aria-label="Custom check-out time"
                   value={bookingForm.checkOutTime}
                   onChange={(e) => setBookingForm((current) => ({ ...current, checkOutTime: e.target.value }))}

@@ -3,6 +3,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { Modal } from '../../../components/ui/Modal';
 import { Button } from '../../../components/ui/Button';
+import { Select } from '../../../components/ui/Select';
 
 /** MonthPicker emits { target: { value: 'YYYY-MM' } } */
 export const onMonthChange = (setter) => (e) => {
@@ -68,20 +69,24 @@ export function ConfirmDialog({ open, title, message, confirmLabel = 'Confirm', 
   );
 }
 
-export function StaffSelectField({ staff, value, onChange, className = '' }) {
+export function StaffSelectField({ staff, value, onChange, className = '', label = 'Staff' }) {
   return (
-    <select
-      className={`rounded-lg border border-slate-200 px-3 py-2 text-sm ${className}`}
+    <Select
+      label={label}
+      className={className}
+      searchable
+      placeholder="Select"
       value={value || ''}
       onChange={(e) => onChange(e.target.value)}
-    >
-      <option value="">Select staff</option>
-      {(staff || []).map((s) => (
-        <option key={s._id || s.staffId} value={s._id || s.staffId}>
-          {s.userId?.name || s.name || s.employeeId} ({s.employeeId})
-        </option>
-      ))}
-    </select>
+      options={(staff || []).map((s) => ({
+        value: s._id || s.staffId,
+        label: [
+          s.userId?.name || s.name || s.employeeId || 'Staff',
+          s.designation ? `(${s.designation})` : null,
+          s.employeeId ? `(${s.employeeId})` : null
+        ].filter(Boolean).join(' ')
+      }))}
+    />
   );
 }
 

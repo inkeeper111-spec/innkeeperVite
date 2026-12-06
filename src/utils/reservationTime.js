@@ -5,19 +5,21 @@ export const formatHotelDateTime = (date, timeZone = 'UTC') => {
   if (!date) return 'Not recorded';
   const parsedDate = new Date(date);
   if (!Number.isFinite(parsedDate.getTime())) return 'Not recorded';
-  return new Intl.DateTimeFormat(undefined, {
+  return new Intl.DateTimeFormat('en-US', {
     timeZone: timeZone || 'UTC',
     dateStyle: 'medium',
-    timeStyle: 'short'
+    timeStyle: 'short',
+    hour12: true
   }).format(parsedDate);
 };
 
 export const formatHotelTime = (time) => {
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time || '')) return 'Not configured';
   const [hours, minutes] = time.split(':').map(Number);
-  return new Intl.DateTimeFormat(undefined, {
-    hour: 'numeric',
-    minute: '2-digit'
+  return new Intl.DateTimeFormat('en-US', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true
   }).format(new Date(2000, 0, 1, hours, minutes));
 };
 

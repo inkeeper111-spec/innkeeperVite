@@ -1,5 +1,5 @@
 import { PaginatedTable } from '../../components/ui/PaginatedTable';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../../api/axios';
 import { useAuth } from '../../contexts/AuthContext';
@@ -9,57 +9,56 @@ import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import { DataSkeleton } from '../../components/ui/DataSkeleton';
 import {
-  DoorOpen,
-  DoorClosed,
   CalendarCheck,
   Sparkles,
   TrendingUp,
   CreditCard,
-  AlertTriangle,
   UserCheck,
   UserMinus,
   PlusCircle,
   ArrowRight,
-  Clock,
-  Wrench,
-  Receipt
+  Receipt,
+  DoorOpen
 } from 'lucide-react';
-import {
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer
-} from 'recharts';
 import dayjs from 'dayjs';
+
+const RevenueTrendChart = lazy(() =>
+  import('./RevenueTrendChart').then((module) => ({ default: module.RevenueTrendChart }))
+);
 
 export const Dashboard = () => {
   const { hotel, user } = useAuth();
-  const { currencySymbol, formatCurrency } = useCurrency();
+  const { formatCurrency } = useCurrency();
   const navigate = useNavigate();
 
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const requestRef = useRef(0);
 
   const fetchDashboard = async () => {
+    const requestId = ++requestRef.current;
     try {
       setLoading(true);
+      setError('');
       const res = await api.get('/reports/dashboard');
+      if (requestId !== requestRef.current) return;
       if (res.data.success) {
         setData(res.data.data);
       }
     } catch (err) {
+      if (requestId !== requestRef.current) return;
       setError(err.response?.data?.message || 'Failed to load dashboard metrics.');
     } finally {
-      setLoading(false);
+      if (requestId === requestRef.current) setLoading(false);
     }
   };
 
   useEffect(() => {
     fetchDashboard();
+    return () => {
+      requestRef.current += 1;
+    };
   }, []);
 
   if (loading) {
@@ -267,24 +266,9 @@ export const Dashboard = () => {
         }
       >
         <div className="mt-2 h-64 w-full sm:h-72">
-          <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={data.revenueTrend} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-              <defs>
-                <linearGradient id="revenueGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#3b77ab" stopOpacity={0.4} />
-                  <stop offset="95%" stopColor="#3b77ab" stopOpacity={0.0} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
-              <XAxis dataKey="date" stroke="#94a3b8" fontSize={11} tickLine={false} />
-              <YAxis stroke="#94a3b8" fontSize={11} tickLine={false} tickFormatter={formatCurrency} />
-              <Tooltip
-                contentStyle={{ backgroundColor: '#1e293b', border: 'none', borderRadius: '12px', color: '#fff', fontSize: '12px' }}
-                formatter={(val) => [formatCurrency(val), 'Revenue']}
-              />
-              <Area type="monotone" dataKey="revenue" stroke="#2c5e8d" strokeWidth={2.5} fillOpacity={1} fill="url(#revenueGrad)" />
-            </AreaChart>
-          </ResponsiveContainer>
+          <Suspense fallback={<DataSkeleton rows={4} columns={4} label="Loading revenue trend" />}>
+            <RevenueTrendChart data={data.revenueTrend || []} formatCurrency={formatCurrency} />
+          </Suspense>
         </div>
       </Card>
 

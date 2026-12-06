@@ -359,7 +359,7 @@ export const BillingPage = () => {
                           </div>
                         )}
                       </td>
-                      <td className="py-3 text-slate-500">{dayjs(p.paymentDate).format('YYYY-MM-DD HH:mm')}</td>
+                      <td className="py-3 text-slate-500">{dayjs(p.paymentDate).format('MMM D, YYYY h:mm A')}</td>
                       <td className="py-3 text-slate-600">{p.recordedBy?.name || 'Staff'}</td>
                       <td className="py-3 text-right">
                         {p.refundableAmount > 0 && (

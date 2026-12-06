@@ -3,6 +3,7 @@ import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import api from '../../api/axios';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
+import { PasswordInput } from '../../components/ui/PasswordInput';
 import { CheckCircle2 } from 'lucide-react';
 
 export const ResetPassword = () => {
@@ -61,13 +62,14 @@ export const ResetPassword = () => {
               onChange={(e) => setToken(e.target.value)}
               placeholder="Paste token from reset email"
             />
-            <Input
+            <PasswordInput
               label="New Password"
-              type="password"
               required
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="••••••••••••"
+              placeholder="At least 6 characters"
+              autoComplete="new-password"
+              showStrength
             />
             <Button type="submit" loading={loading} className="w-full">
               Update Password

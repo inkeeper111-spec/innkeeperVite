@@ -177,6 +177,13 @@ html:has(.login-portal) {
   height: var(--lp-icon) !important;
 }
 
+.login-portal .login-form .password-toggle {
+  height: auto !important;
+  min-height: 0 !important;
+  width: 2rem !important;
+  min-width: 2rem !important;
+}
+
 .login-portal .login-meta {
   font-size: var(--lp-body) !important;
   flex-wrap: wrap;

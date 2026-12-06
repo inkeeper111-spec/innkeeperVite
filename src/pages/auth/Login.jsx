@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
+import api from '../../api/axios';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
-import { Building2, Shield, User, Utensils, Sparkles, Wrench, Eye, EyeOff, Mail, LockKeyhole } from 'lucide-react';
+import { PasswordInput } from '../../components/ui/PasswordInput';
+import { Building2, Shield, User, Utensils, Sparkles, Wrench, Mail } from 'lucide-react';
 import { NestnnLogo } from '../../components/ui/NestnnLogo';
 import { Modal } from '../../components/ui/Modal';
 import { RegisterForm } from './Register';
@@ -16,8 +18,9 @@ export const Login = () => {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [otp, setOtp] = useState('');
+  const [loginMode, setLoginMode] = useState('password'); // password | invite
   const [loading, setLoading] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
   const [showDemoWorkspaces, setShowDemoWorkspaces] = useState(false);
   const [showRegister, setShowRegister] = useState(Boolean(location.state?.openRegister));
   const registrationMessage = location.state?.registrationMessage;
@@ -36,7 +39,19 @@ export const Login = () => {
     setLoading(true);
 
     try {
+      if (loginMode === 'invite') {
+        const res = await api.post('/auth/verify-invite-otp', { email, otp });
+        if (res.data.success) {
+          navigate(`/set-password?token=${encodeURIComponent(res.data.data.setPasswordToken)}`);
+        }
+        return;
+      }
+
       const data = await login(email, password);
+      if (data?.code === 'MUST_SET_PASSWORD' || data?.data?.code === 'MUST_SET_PASSWORD') {
+        setLoginMode('invite');
+        return;
+      }
       const { user, hotel } = data.data;
       const registrationStatus = hotel?.registrationStatus
         || (hotel?.status === 'pending_approval' ? 'pending' : hotel?.status === 'rejected' ? 'rejected' : 'approved');
@@ -52,7 +67,10 @@ export const Login = () => {
               : !hasActiveSubscription ? '/subscription'
                 : data.data.homePath || '/dashboard';
       navigate(target);
-    } catch {
+    } catch (err) {
+      if (err?.response?.data?.code === 'MUST_SET_PASSWORD') {
+        setLoginMode('invite');
+      }
       // API error toast is shown by the shared axios/toast handler
     } finally {
       setLoading(false);
@@ -143,7 +161,6 @@ export const Login = () => {
 
               <form className="login-form" onSubmit={handleSubmit}>
                 <div className="relative">
-                  <Mail className="login-field-icon pointer-events-none absolute bottom-3.5 left-4 z-10 hidden text-[#9b8a78] sm:block" />
                   <Input
                     label="Work Email"
                     type="email"
@@ -153,41 +170,51 @@ export const Login = () => {
                     placeholder="name@hotel.com"
                     className="rounded-xl border-[#e4d7c7] bg-white sm:pl-12"
                   />
+                  <span className="pointer-events-none absolute bottom-0 left-0 z-10 hidden h-[var(--lp-input-h)] items-center pl-4 sm:flex">
+                    <Mail className="login-field-icon text-[#9b8a78]" />
+                  </span>
                 </div>
 
-                <div className="relative">
-                  <LockKeyhole className="login-field-icon pointer-events-none absolute bottom-3.5 left-4 z-10 hidden text-[#9b8a78] sm:block" />
-                  <Input
+                {loginMode === 'password' ? (
+                  <PasswordInput
                     label="Password"
-                    type={showPassword ? 'text' : 'password'}
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Enter your password"
-                    className="rounded-xl border-[#e4d7c7] bg-white pr-12 sm:pl-12"
+                    autoComplete="current-password"
+                    className="!h-[var(--lp-input-h)] !min-h-[var(--lp-input-h)] !rounded-[var(--lp-radius)] !text-[length:var(--lp-body)]"
                   />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((current) => !current)}
-                    className="absolute bottom-3 right-3 rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  >
-                    {showPassword ? <EyeOff className="login-field-icon" /> : <Eye className="login-field-icon" />}
-                  </button>
-                </div>
+                ) : (
+                  <Input
+                    label="Invitation OTP"
+                    required
+                    value={otp}
+                    onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    placeholder="6-digit OTP from email"
+                    className="rounded-xl border-[#e4d7c7] bg-white tracking-[0.3em]"
+                  />
+                )}
 
                 <div className="login-meta flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                  <label className="flex min-w-0 items-center gap-2 text-[#83796f]">
-                    <input type="checkbox" className="h-4 w-4 shrink-0 rounded border-slate-300 accent-[#b17c35]" defaultChecked />
-                    Remember me
-                  </label>
-                  <Link to="/forgot-password" className="shrink-0 font-bold text-[#9c6b2c] hover:text-[#704619]">
-                    Forgot password?
-                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => setLoginMode((mode) => (mode === 'password' ? 'invite' : 'password'))}
+                    className="shrink-0 font-bold text-[#9c6b2c] hover:text-[#704619]"
+                  >
+                    {loginMode === 'password' ? 'Have an invite OTP?' : 'Use password instead'}
+                  </button>
+                  {loginMode === 'password' ? (
+                    <Link to="/forgot-password" className="shrink-0 font-bold text-[#9c6b2c] hover:text-[#704619]">
+                      Forgot password?
+                    </Link>
+                  ) : (
+                    <span className="text-xs text-slate-400">Check your work email for the OTP</span>
+                  )}
                 </div>
 
                 <Button type="submit" loading={loading} className="w-full rounded-xl bg-[#4b2818] font-bold shadow-[0_8px_18px_rgba(75,40,24,0.16)] hover:bg-[#382015]" size="lg">
-                  Sign in
+                  {loginMode === 'invite' ? 'Verify OTP' : 'Sign in'}
                 </Button>
               </form>
 

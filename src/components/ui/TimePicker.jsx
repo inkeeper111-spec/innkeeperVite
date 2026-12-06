@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Clock } from 'lucide-react';
 import { FieldInfo } from './FieldInfo';
+import { formatTime12h } from '../../utils/timeFormat';
 
 const pad = (value) => String(value).padStart(2, '0');
 
@@ -26,13 +27,7 @@ const toParts = (value) => {
   return { hour12, minutes: parsed.minutes, period };
 };
 
-const formatDisplayTime = (value) => {
-  const parts = parseTime(value);
-  if (!parts) return '';
-  const period = parts.hours >= 12 ? 'PM' : 'AM';
-  const hour12 = parts.hours % 12 || 12;
-  return `${pad(hour12)}:${pad(parts.minutes)} ${period}`;
-};
+const formatDisplayTime = (value) => formatTime12h(value, '');
 
 const HOURS = Array.from({ length: 12 }, (_, index) => index + 1);
 const MINUTE_MARKS = Array.from({ length: 12 }, (_, index) => index * 5);

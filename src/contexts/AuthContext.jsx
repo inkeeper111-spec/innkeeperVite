@@ -6,8 +6,7 @@ import {
   getStaffRefreshToken,
   getStaffSessionId,
   isStaffRole,
-  setStaffSession,
-  STAFF_SESSION_KEYS
+  setStaffSession
 } from '../auth/staffSession';
 
 const AuthContext = createContext(null);
@@ -109,19 +108,8 @@ export const AuthProvider = ({ children }) => {
       restoreSession(legacyToken, Boolean(legacyToken));
     }
 
-    const syncStaffSession = () => {
-      const nextSessionId = getStaffSessionId();
-      if (nextSessionId === staffSessionIdRef.current) return;
-      staffSessionIdRef.current = nextSessionId;
-      setUser(null);
-      setHotel(null);
-      const token = getStaffAccessToken();
-      setLoading(Boolean(token));
-      restoreSession(token);
-    };
-    const handleStorageChange = (event) => {
-      if (event.key === STAFF_SESSION_KEYS.accessToken) syncStaffSession();
-    };
+    // Staff tokens live in sessionStorage (per-tab). Do not sync across tabs via
+    // the localStorage `storage` event — each tab keeps its own logged-in user.
     const handleInvalidated = () => {
       staffSessionIdRef.current = null;
       setUser(null);
@@ -129,13 +117,9 @@ export const AuthProvider = ({ children }) => {
       setLoading(false);
     };
 
-    window.addEventListener('storage', handleStorageChange);
-    window.addEventListener('pageshow', syncStaffSession);
     window.addEventListener('innkeeper:staff-session-invalidated', handleInvalidated);
     return () => {
       active = false;
-      window.removeEventListener('storage', handleStorageChange);
-      window.removeEventListener('pageshow', syncStaffSession);
       window.removeEventListener('innkeeper:staff-session-invalidated', handleInvalidated);
     };
   }, []);

@@ -6,8 +6,10 @@ import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { PhoneInput } from '../../components/ui/PhoneInput';
 import { Select } from '../../components/ui/Select';
+import { TimePicker } from '../../components/ui/TimePicker';
 import { Modal } from '../../components/ui/Modal';
 import { Pencil, CheckCircle2 } from 'lucide-react';
+import { formatTime12h } from '../../utils/timeFormat';
 
 const CURRENCY_OPTIONS = [
   { label: 'USD ($)', value: 'USD' },
@@ -23,15 +25,7 @@ const displayValue = (value) => {
   return String(value);
 };
 
-const formatTime = (time) => {
-  if (!time) return '—';
-  const [hours, minutes] = String(time).split(':');
-  const hour = Number(hours);
-  if (Number.isNaN(hour)) return time;
-  const suffix = hour >= 12 ? 'PM' : 'AM';
-  const hour12 = hour % 12 || 12;
-  return `${hour12}:${minutes || '00'} ${suffix}`;
-};
+const formatTime = (time) => formatTime12h(time, '—');
 
 const formatFbTaxPercent = (value) => {
   if (value === null || value === undefined || value === '') return 'Not set';
@@ -439,15 +433,13 @@ export const SettingsPage = () => {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-            <Input
+            <TimePicker
               label="Standard Check-In Time"
-              type="time"
               value={hotelForm.checkInTime}
               onChange={(e) => setHotelForm({ ...hotelForm, checkInTime: e.target.value })}
             />
-            <Input
+            <TimePicker
               label="Standard Check-Out Time"
-              type="time"
               value={hotelForm.checkOutTime}
               onChange={(e) => setHotelForm({ ...hotelForm, checkOutTime: e.target.value })}
             />

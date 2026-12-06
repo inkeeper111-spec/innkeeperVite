@@ -855,7 +855,7 @@ export const RoomInventoryPage = () => {
             data={filteredTransactions}
             emptyMessage="No inventory transactions recorded yet."
             columns={[
-              { header: 'Date & Time', render: (r) => dayjs(r.transactionDate).format('DD MMM YY HH:mm') },
+              { header: 'Date & Time', render: (r) => dayjs(r.transactionDate).format('DD MMM YY h:mm A') },
               { header: 'Room', render: (r) => r.roomId ? `Room ${r.roomId.roomNumber}` : 'Central Store' },
               { header: 'Item', render: (r) => `${r.itemId?.itemName || ''} (${r.itemId?.itemCode || ''})` },
               {
@@ -944,7 +944,7 @@ export const RoomInventoryPage = () => {
                       <tr key={idx}>
                         {Object.values(row).map((val, cIdx) => (
                           <td key={cIdx} className="px-3 py-2 whitespace-nowrap">
-                            {val instanceof Date ? dayjs(val).format('DD MMM YY HH:mm') : String(val ?? '-')}
+                            {val instanceof Date ? dayjs(val).format('DD MMM YY h:mm A') : String(val ?? '-')}
                           </td>
                         ))}
                       </tr>

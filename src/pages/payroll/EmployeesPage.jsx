@@ -4,6 +4,7 @@ import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { Modal } from '../../components/ui/Modal';
+import { Select } from '../../components/ui/Select';
 import { downloadBlob, payrollApi } from '../../api/payrollApi';
 import { DataTable, PageShell } from './components/PayrollShell';
 
@@ -13,6 +14,31 @@ const blank = {
   bank: { accountName: '', accountNo: '', IFSC: '' },
   pfEligible: 'N', pfNo: '', esiEligible: 'N', esiNo: '', UANNo: '', weekOff: '', isActive: true
 };
+
+const EligibilitySwitch = ({ label, checked, onChange }) => (
+  <div className="flex items-center justify-between gap-2 rounded-lg border border-[#e8ddd0] bg-white px-2.5 py-2">
+    <div>
+      <p className="text-[10px] font-semibold uppercase tracking-wide text-[#6b4f3a]">{label}</p>
+      <p className="text-[10px] text-slate-500">{checked ? 'On' : 'Off'}</p>
+    </div>
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={() => onChange(!checked)}
+      className={`relative h-4 w-7 shrink-0 rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#c4a484]/60 ${
+        checked ? 'bg-[#6b4f3a]' : 'bg-slate-300'
+      }`}
+    >
+      <span
+        className={`absolute top-0.5 left-0.5 h-3 w-3 rounded-full bg-white shadow transition-transform ${
+          checked ? 'translate-x-3' : 'translate-x-0'
+        }`}
+      />
+    </button>
+  </div>
+);
 
 export default function EmployeesPage() {
   const [rows, setRows] = useState([]);
@@ -46,13 +72,16 @@ export default function EmployeesPage() {
   };
 
   const openEdit = (row) => {
+    const pct = Number(tax?.basicPercent) || 0;
+    const salary = Number(row.salary) || 0;
+    const basic = pct > 0 ? Math.round(salary * pct / 100) : (Number(row.basic) || 0);
     setEdit(row);
     setForm({
       staffId: row.staffId?._id || row.staffId,
       wages: row.wages,
-      salary: row.salary,
-      basic: row.basic,
-      allowances: row.allowances,
+      salary,
+      basic,
+      allowances: pct > 0 ? Math.max(0, salary - basic) : (Number(row.allowances) || 0),
       earnings: row.earnings || [],
       deductions: row.deductions || [],
       bank: row.bank || blank.bank,
@@ -68,7 +97,13 @@ export default function EmployeesPage() {
   };
 
   const save = async () => {
-    const payload = { ...form, weekOff: form.weekOff || null };
+    const payload = {
+      ...form,
+      salary: Number(form.salary) || 0,
+      basic: Number(form.basic) || 0,
+      allowances: Number(form.allowances) || 0,
+      weekOff: form.weekOff || null
+    };
     if (edit) await payrollApi.updateStaffSalary(edit._id, payload);
     else await payrollApi.addStaffSalary(payload);
     setOpen(false);
@@ -84,6 +119,37 @@ export default function EmployeesPage() {
   };
 
   const withoutSalary = profiles.filter((p) => !rows.some((r) => String(r.staffId?._id || r.staffId) === String(p._id)));
+  const basicPercent = Number(tax?.basicPercent) || 0;
+  const expectedBasic = (gross) => (
+    basicPercent > 0 ? Math.round((Number(gross) || 0) * basicPercent / 100) : Number(gross) || 0
+  );
+  const expectedAllowances = (gross, basic) => Math.max(0, Math.round((Number(gross) || 0) - (Number(basic) || 0)));
+  const setGrossSalary = (raw) => {
+    const salary = Number(raw) || 0;
+    if (basicPercent > 0) {
+      const basic = expectedBasic(salary);
+      setForm((prev) => ({
+        ...prev,
+        salary,
+        basic,
+        allowances: expectedAllowances(salary, basic)
+      }));
+      return;
+    }
+    setForm((prev) => ({
+      ...prev,
+      salary,
+      allowances: expectedAllowances(salary, prev.basic)
+    }));
+  };
+  const setBasicSalary = (raw) => {
+    const basic = Number(raw) || 0;
+    setForm((prev) => ({
+      ...prev,
+      basic,
+      allowances: expectedAllowances(prev.salary, basic)
+    }));
+  };
 
   return (
     <PageShell title="Employees / Staff Salary" subtitle="Bank, PF/ESI/UAN, dynamic earnings/deductions, week-off, bulk Excel"
@@ -95,10 +161,17 @@ export default function EmployeesPage() {
             <input type="file" accept=".xlsx,.xls" className="hidden" onChange={onUpload} />
           </label>
           <Link to="/payroll/employees/upload-logs"><Button variant="outline">Upload Logs</Button></Link>
-          <Button onClick={openNew}>Add Salary Setup</Button>
+          <Button onClick={openNew} disabled={!withoutSalary.length} title={!withoutSalary.length ? 'All staff already have a salary setup — use Edit' : undefined}>
+            Add Salary Setup
+          </Button>
         </>
       }>
       <Card>
+        {rows.length > 0 && withoutSalary.length === 0 && (
+          <p className="mb-3 text-xs text-slate-500">
+            All directory employees already have a salary setup. Use <span className="font-semibold">Edit</span> to set PF / ESI / UAN / bank.
+          </p>
+        )}
         <DataTable
           columns={[
             { key: 'emp', label: 'Employee', render: (r) => r.userId?.name || r.staffId?.employeeId },
@@ -108,6 +181,20 @@ export default function EmployeesPage() {
             { key: 'pfEligible', label: 'PF' },
             { key: 'esiEligible', label: 'ESI' },
             { key: 'weekOff', label: 'Week-off', render: (r) => r.weekOff?.categoryName || '—' },
+            {
+              key: 'shift',
+              label: 'Shift',
+              render: (r) => (r.shiftConfigured
+                ? <span className="text-emerald-700 font-semibold">Configured</span>
+                : <span className="text-amber-700 font-semibold">Shift not configured</span>)
+            },
+            {
+              key: 'status',
+              label: 'Status',
+              render: (r) => (r.shiftConfigured
+                ? (r.isActive ? 'Active' : 'Inactive')
+                : 'Shift not configured')
+            },
             { key: 'a', label: '', render: (r) => <Button size="sm" variant="secondary" onClick={() => openEdit(r)}>Edit</Button> }
           ]}
           rows={rows}
@@ -118,52 +205,101 @@ export default function EmployeesPage() {
         footer={<><Button variant="secondary" onClick={() => setOpen(false)}>Cancel</Button><Button onClick={save}>Save</Button></>}>
         <div className="grid gap-3 sm:grid-cols-2">
           {!edit && (
-            <label className="text-sm sm:col-span-2">
-              Staff
-              <select className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" value={form.staffId}
-                onChange={(e) => setForm({ ...form, staffId: e.target.value })}>
-                <option value="">Select</option>
-                {withoutSalary.map((p) => (
-                  <option key={p._id} value={p._id}>{p.userId?.name} ({p.employeeId})</option>
-                ))}
-              </select>
-            </label>
+            <div className="sm:col-span-2 space-y-2">
+              <Select
+                label="Staff"
+                required
+                searchable
+                placeholder="Select"
+                value={form.staffId}
+                onChange={(e) => setForm({ ...form, staffId: e.target.value })}
+                options={withoutSalary.map((p) => ({
+                  value: p._id,
+                  label: [
+                    p.userId?.name || 'Staff',
+                    p.designation ? `(${p.designation})` : null,
+                    p.employeeId ? `(${p.employeeId})` : null
+                  ].filter(Boolean).join(' ')
+                }))}
+              />
+              {!withoutSalary.length && (
+                <p className="text-xs text-amber-700">
+                  No staff left to add — salary rows are created automatically when you add employees. Open a row with Edit instead.
+                </p>
+              )}
+            </div>
           )}
-          <label className="text-sm">Wages
-            <select className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" value={form.wages}
-              onChange={(e) => setForm({ ...form, wages: e.target.value })}>
-              <option value="M">Monthly (M)</option>
-              <option value="D">Daily (D)</option>
-            </select>
-          </label>
-          <Input label="Gross salary" type="number" value={form.salary} onChange={(e) => setForm({ ...form, salary: Number(e.target.value) })} />
-          <Input label="Basic" type="number" value={form.basic} onChange={(e) => setForm({ ...form, basic: Number(e.target.value) })} />
-          <Input label="Allowances" type="number" value={form.allowances} onChange={(e) => setForm({ ...form, allowances: Number(e.target.value) })} />
-          {tax?.basicPercent > 0 && (
-            <p className="sm:col-span-2 text-xs text-amber-700">basicPercent={tax.basicPercent}% → expected basic {Math.round(form.salary * tax.basicPercent / 100)}</p>
-          )}
-          <label className="text-sm">Week-off category
-            <select className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" value={form.weekOff}
-              onChange={(e) => setForm({ ...form, weekOff: e.target.value })}>
-              <option value="">None</option>
-              {weekoffs.map((w) => <option key={w._id} value={w._id}>{w.categoryName}</option>)}
-            </select>
-          </label>
-          <label className="text-sm">PF Eligible
-            <select className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" value={form.pfEligible}
-              onChange={(e) => setForm({ ...form, pfEligible: e.target.value })}>
-              <option value="Y">Y</option><option value="N">N</option>
-            </select>
-          </label>
-          <Input label="PF No" value={form.pfNo} onChange={(e) => setForm({ ...form, pfNo: e.target.value })} />
-          <label className="text-sm">ESI Eligible
-            <select className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" value={form.esiEligible}
-              onChange={(e) => setForm({ ...form, esiEligible: e.target.value })}>
-              <option value="Y">Y</option><option value="N">N</option>
-            </select>
-          </label>
-          <Input label="ESI No" value={form.esiNo} onChange={(e) => setForm({ ...form, esiNo: e.target.value })} />
+          <Select
+            label="Wages"
+            value={form.wages}
+            onChange={(e) => setForm({ ...form, wages: e.target.value })}
+            options={[
+              { value: 'M', label: 'Monthly (M)' },
+              { value: 'D', label: 'Daily (D)' }
+            ]}
+          />
+          <Input
+            label="Gross salary"
+            type="number"
+            value={form.salary}
+            onChange={(e) => setGrossSalary(e.target.value)}
+          />
+          <Input
+            label="Basic"
+            type="number"
+            value={form.basic}
+            onChange={(e) => setBasicSalary(e.target.value)}
+          />
+          <Input
+            label="Allowances"
+            type="number"
+            value={form.allowances}
+            onChange={(e) => setForm({ ...form, allowances: Number(e.target.value) })}
+          />
+          <p className="sm:col-span-2 text-xs text-slate-500">
+            {basicPercent > 0
+              ? `Basic = ${basicPercent}% of gross (${expectedBasic(form.salary)}). Allowances = gross − basic (${expectedAllowances(form.salary, form.basic)}).`
+              : `Allowances auto-fill as gross − basic (${expectedAllowances(form.salary, form.basic)}).`}
+          </p>
+          <Select
+            label="Week-off category"
+            placeholder="None"
+            value={form.weekOff}
+            onChange={(e) => setForm({ ...form, weekOff: e.target.value })}
+            options={[
+              { value: '', label: 'None' },
+              ...weekoffs.map((w) => ({ value: w._id, label: w.categoryName }))
+            ]}
+          />
           <Input label="UAN" value={form.UANNo} onChange={(e) => setForm({ ...form, UANNo: e.target.value })} />
+          <div className="flex flex-col gap-2">
+            <EligibilitySwitch
+              label="PF Eligible"
+              checked={form.pfEligible === 'Y'}
+              onChange={(on) => setForm({
+                ...form,
+                pfEligible: on ? 'Y' : 'N',
+                pfNo: on ? form.pfNo : ''
+              })}
+            />
+            {form.pfEligible === 'Y' && (
+              <Input label="PF No" value={form.pfNo} onChange={(e) => setForm({ ...form, pfNo: e.target.value })} />
+            )}
+          </div>
+          <div className="flex flex-col gap-2">
+            <EligibilitySwitch
+              label="ESI Eligible"
+              checked={form.esiEligible === 'Y'}
+              onChange={(on) => setForm({
+                ...form,
+                esiEligible: on ? 'Y' : 'N',
+                esiNo: on ? form.esiNo : ''
+              })}
+            />
+            {form.esiEligible === 'Y' && (
+              <Input label="ESI No" value={form.esiNo} onChange={(e) => setForm({ ...form, esiNo: e.target.value })} />
+            )}
+          </div>
           <Input label="Account name" value={form.bank.accountName} onChange={(e) => setForm({ ...form, bank: { ...form.bank, accountName: e.target.value } })} />
           <Input label="Account no" value={form.bank.accountNo} onChange={(e) => setForm({ ...form, bank: { ...form.bank, accountNo: e.target.value } })} />
           <Input label="IFSC" value={form.bank.IFSC} onChange={(e) => setForm({ ...form, bank: { ...form.bank, IFSC: e.target.value } })} />

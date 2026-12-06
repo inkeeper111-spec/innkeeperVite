@@ -77,7 +77,7 @@ api.interceptors.request.use(
     const token = getStaffAccessToken();
     const requestUrl = config.url || '';
     const publicRequest = /^\/public(?:\/|$)/.test(requestUrl)
-      || /\/auth\/(login|register|refresh|forgot-password|reset-password)/.test(requestUrl);
+      || /\/auth\/(login|register|refresh|forgot-password|reset-password|verify-invite-otp)/.test(requestUrl);
     config.headers['Cache-Control'] = 'no-store';
     if (typeof FormData !== 'undefined' && config.data instanceof FormData) {
       config.headers.set('Content-Type', false);
@@ -92,7 +92,7 @@ api.interceptors.request.use(
 );
 
 const isCredentialAuthRequest = (url = '') => (
-  /\/auth\/(login|register|forgot-password|reset-password)/.test(url)
+  /\/auth\/(login|register|forgot-password|reset-password|verify-invite-otp)/.test(url)
 );
 
 const shouldRefreshNotifications = (config) => {

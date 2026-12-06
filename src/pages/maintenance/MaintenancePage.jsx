@@ -1061,7 +1061,7 @@ export const MaintenancePage = () => {
                   <div key={l._id} className="p-3 space-y-1">
                     <div className="flex justify-between">
                       <strong className="capitalize text-orvelle-primary">{l.action.replace(/_/g, ' ')} {l.newStatus ? `(${l.newStatus.replace(/_/g, ' ')})` : ''}</strong>
-                      <span className="text-orvelle-muted">{dayjs(l.createdAt).format('DD MMM YY HH:mm')} · {l.performedBy?.name || ''}</span>
+                      <span className="text-orvelle-muted">{dayjs(l.createdAt).format('DD MMM YY h:mm A')} · {l.performedBy?.name || ''}</span>
                     </div>
                     {l.diagnosis && <div><strong>Diagnosis:</strong> {l.diagnosis}</div>}
                     {l.workPerformed && <div><strong>Work:</strong> {l.workPerformed}</div>}

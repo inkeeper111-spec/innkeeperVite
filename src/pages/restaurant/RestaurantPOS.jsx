@@ -1452,7 +1452,7 @@ export const RestaurantPOS = () => {
                             <span className="block text-[10px] font-bold uppercase tracking-wide">{stage}</span>
                             {stageTime && (
                               <time className="mt-0.5 block truncate text-[9px] text-slate-500" dateTime={new Date(stageTime).toISOString()}>
-                                {new Date(stageTime).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+                                {new Date(stageTime).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })}
                               </time>
                             )}
                           </li>

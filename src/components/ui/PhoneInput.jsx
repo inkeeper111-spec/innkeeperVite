@@ -159,13 +159,15 @@ export const PhoneInput = ({
   };
 
   return (
-    <div className={`w-full ${className}`}>
+    <div className={`w-full min-w-0 ${className}`}>
       {label && (
-        <label htmlFor={`${id}-number`} className="block text-xs font-semibold text-orvelle-primary uppercase tracking-wider mb-1.5">
-          {label} {required && <span className="text-orvelle-error">*</span>}
-        </label>
+        <div className="mb-1.5 flex min-h-8 items-start justify-between gap-2">
+          <label htmlFor={`${id}-number`} className="min-w-0 flex-1 text-xs font-semibold uppercase leading-4 tracking-wider text-orvelle-primary">
+            {label} {required && <span className="text-orvelle-error">*</span>}
+          </label>
+        </div>
       )}
-      <div className="flex w-full">
+      <div className="flex w-full items-stretch">
         <div className="relative shrink-0" ref={countryPickerRef}>
           <button
             type="button"
@@ -176,7 +178,7 @@ export const PhoneInput = ({
               setCountrySearch('');
               setIsCountryPickerOpen((open) => !open);
             }}
-            className="h-full min-h-8 rounded-l-lg border border-r-0 border-slate-300 bg-slate-50 px-2 text-xs text-orvelle-text focus:outline-none focus:ring-2 focus:ring-orvelle-champagne/30 focus:border-orvelle-champagne"
+            className="flex h-full items-center rounded-l-lg border border-r-0 border-slate-300 bg-slate-50 px-3 text-sm text-orvelle-text focus:outline-none focus:ring-2 focus:ring-orvelle-champagne/30 focus:border-orvelle-champagne"
           >
             {country} +{callingCode}
           </button>
@@ -232,7 +234,7 @@ export const PhoneInput = ({
           value={nationalNumber}
           onChange={handleNumberChange}
           placeholder={getNumberPlaceholder(country)}
-          className={`h-8 min-w-0 flex-1 rounded-r-lg border bg-white px-3 py-1.5 text-xs text-orvelle-text placeholder:text-orvelle-muted focus:z-10 focus:outline-none focus:ring-2 focus:ring-orvelle-champagne/30 transition-all ${
+          className={`min-w-0 flex-1 rounded-r-lg border bg-white px-3.5 py-2.5 text-sm text-orvelle-text placeholder:text-orvelle-muted focus:z-10 focus:outline-none focus:ring-2 focus:ring-orvelle-champagne/30 transition-all ${
             showValidationError
               ? 'border-rose-500 focus:border-rose-500'
               : 'border-slate-300 focus:border-orvelle-champagne'

@@ -9,6 +9,7 @@ import { LandingPage } from './pages/LandingPage';
 import { Register } from './pages/auth/Register';
 import { ForgotPassword } from './pages/auth/ForgotPassword';
 import { ResetPassword } from './pages/auth/ResetPassword';
+import { SetPassword } from './pages/auth/SetPassword';
 
 // Hotel App Pages
 import { Dashboard } from './pages/dashboard/Dashboard';
@@ -236,6 +237,7 @@ export const App = () => {
       <Route path="/register" element={<Register />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
+      <Route path="/set-password" element={<SetPassword />} />
       <Route path="/registration/pending" element={<ProtectedRoute skipStatusGate><RegistrationStatus status="pending" /></ProtectedRoute>} />
       <Route path="/registration/rejected" element={<ProtectedRoute skipStatusGate><RegistrationStatus status="rejected" /></ProtectedRoute>} />
       <Route path="/registration/suspended" element={<ProtectedRoute skipStatusGate><RegistrationStatus status="suspended" /></ProtectedRoute>} />

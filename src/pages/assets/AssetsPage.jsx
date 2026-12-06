@@ -863,7 +863,7 @@ export const AssetsPage = () => {
                   <div key={h._id} className="px-3 py-2">
                     <div className="flex items-center justify-between">
                       <span className="font-semibold capitalize text-orvelle-primary">{h.eventType.replace(/_/g, ' ')}</span>
-                      <span className="text-orvelle-muted">{dayjs(h.eventDate).format('DD MMM YY HH:mm')}</span>
+                      <span className="text-orvelle-muted">{dayjs(h.eventDate).format('DD MMM YY h:mm A')}</span>
                     </div>
                     <p className="text-orvelle-muted">{h.notes} {h.performedBy?.name ? `— by ${h.performedBy.name}` : ''}</p>
                   </div>

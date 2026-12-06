@@ -1944,7 +1944,7 @@ export const InventoryPage = () => {
     document.setFontSize(16);
     document.text(`Inventory ${reportType.replace(/-/g, ' ')} report`, 14, 16);
     document.setFontSize(9);
-    document.text(`Generated ${dayjs().format('YYYY-MM-DD HH:mm')}`, 14, 22);
+    document.text(`Generated ${dayjs().format('MMM D, YYYY h:mm A')}`, 14, 22);
     if (reportType === 'profit-loss') {
       const summary = report[0];
       autoTable(document, {
@@ -3676,7 +3676,7 @@ export const InventoryPage = () => {
               <tbody className="divide-y divide-slate-100">
                 {ledger.map((movement) => (
                   <tr key={movement._id}>
-                    <td className="py-3">{dayjs(movement.createdAt).format('YYYY-MM-DD HH:mm')}</td>
+                    <td className="py-3">{dayjs(movement.createdAt).format('MMM D, YYYY h:mm A')}</td>
                     <td className="font-semibold">{movement.itemId?.name || 'Item'}</td>
                     <td className="capitalize">{movement.movementType.replace(/_/g, ' ')}</td>
                     <td>{movement.enteredQuantity ?? movement.quantity} {movement.enteredUnit || movement.baseUnit || movement.itemId?.baseUnit || movement.itemId?.unit}</td>
@@ -3915,7 +3915,7 @@ export const InventoryPage = () => {
                     : entry.status;
                   return (
                   <tr key={id}>
-                    <td className="py-3">{dayjs(loggedAt).format('YYYY-MM-DD HH:mm:ss')}</td>
+                    <td className="py-3">{dayjs(loggedAt).format('MMM D, YYYY h:mm:ss A')}</td>
                     <td className="font-semibold">{entry.itemId?.name || 'Item'}</td>
                     <td>{batchNumber}</td>
                     <td>{quantity} {unit}</td>

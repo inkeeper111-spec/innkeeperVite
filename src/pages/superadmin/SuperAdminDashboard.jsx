@@ -572,7 +572,7 @@ export const SuperAdminDashboard = ({ initialTab = 'approvals' }) => {
                 {auditLogs.map((log) => (
                   <tr key={log._id} className="hover:bg-slate-50">
                     <td className="py-2.5 text-slate-500 font-mono text-[11px]">
-                      {dayjs(log.createdAt).format('YYYY-MM-DD HH:mm:ss')}
+                      {dayjs(log.createdAt).format('MMM D, YYYY h:mm:ss A')}
                     </td>
                     <td className="py-2.5 font-bold text-slate-900 font-mono text-[11px]">{log.action}</td>
                     <td className="py-2.5 text-slate-600">{log.entity}</td>
