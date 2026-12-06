@@ -66,8 +66,8 @@ export const DatePicker = ({
     const placePopup = () => {
       const rect = inputRef.current?.getBoundingClientRect();
       if (!rect) return;
-      const width = Math.min(296, window.innerWidth - 16);
-      const height = popupRef.current?.offsetHeight || 340;
+      const width = Math.min(236, window.innerWidth - 16);
+      const height = popupRef.current?.offsetHeight || 260;
       const margin = 8;
       const spaceBelow = window.innerHeight - rect.bottom;
       const openUpward = spaceBelow < height + margin && rect.top > spaceBelow;
@@ -172,21 +172,21 @@ export const DatePicker = ({
           ref={popupRef}
           role="dialog"
           aria-label="Choose date"
-          style={popupStyle || { top: 0, left: 0, width: 296, visibility: 'hidden' }}
-          className="fixed z-[80] origin-top rounded-2xl border border-slate-200 bg-white p-3 shadow-[0_18px_55px_rgba(48,35,29,0.18)] animate-toast-enter"
+          style={popupStyle || { top: 0, left: 0, width: 236, visibility: 'hidden' }}
+          className="fixed z-[80] origin-top rounded-xl border border-slate-200 bg-white p-2 shadow-[0_14px_40px_rgba(48,35,29,0.16)] animate-toast-enter"
         >
-          <div className="mb-2 flex items-center justify-between rounded-xl bg-orvelle-primary px-2 py-2 text-white">
-            <button type="button" aria-label="Previous month" onClick={() => setVisibleMonth((current) => addMonths(current, -1))} className="rounded-lg p-1.5 transition-colors hover:bg-white/10">
-              <ChevronLeft className="h-4 w-4" />
+          <div className="mb-1.5 flex items-center justify-between rounded-lg bg-orvelle-primary px-1.5 py-1.5 text-white">
+            <button type="button" aria-label="Previous month" onClick={() => setVisibleMonth((current) => addMonths(current, -1))} className="rounded-md p-1 transition-colors hover:bg-white/10">
+              <ChevronLeft className="h-3.5 w-3.5" />
             </button>
-            <span className="text-sm font-bold">{monthLabel}</span>
-            <button type="button" aria-label="Next month" onClick={() => setVisibleMonth((current) => addMonths(current, 1))} className="rounded-lg p-1.5 transition-colors hover:bg-white/10">
-              <ChevronRight className="h-4 w-4" />
+            <span className="text-xs font-bold">{monthLabel}</span>
+            <button type="button" aria-label="Next month" onClick={() => setVisibleMonth((current) => addMonths(current, 1))} className="rounded-md p-1 transition-colors hover:bg-white/10">
+              <ChevronRight className="h-3.5 w-3.5" />
             </button>
           </div>
-          <div className="grid grid-cols-7 gap-1 text-center">
+          <div className="grid grid-cols-7 gap-0.5 text-center">
             {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map((day) => (
-              <span key={day} className="py-1 text-[10px] font-bold uppercase tracking-wide text-slate-400">{day}</span>
+              <span key={day} className="py-0.5 text-[9px] font-bold uppercase tracking-wide text-slate-400">{day}</span>
             ))}
             {calendarDays.map((date) => {
               const isoDate = toIsoDate(date);
@@ -203,9 +203,9 @@ export const DatePicker = ({
                     setOpen(false);
                     inputRef.current?.focus();
                   }}
-                  className={`h-8 rounded-lg text-xs font-semibold transition-all disabled:cursor-not-allowed disabled:text-slate-300 ${
+                  className={`h-7 rounded-md text-[11px] font-semibold transition-all disabled:cursor-not-allowed disabled:text-slate-300 ${
                     isSelected
-                      ? 'bg-orvelle-primary text-white shadow-md shadow-orvelle-primary/20'
+                      ? 'bg-orvelle-primary text-white shadow-sm shadow-orvelle-primary/20'
                       : isToday
                         ? 'border border-orvelle-champagne text-orvelle-primary'
                         : inMonth
@@ -222,7 +222,7 @@ export const DatePicker = ({
             })}
           </div>
           {value && (
-            <button type="button" onClick={() => emitChange('')} className="mt-2 w-full rounded-lg py-1.5 text-xs font-bold text-slate-500 hover:bg-slate-50 hover:text-rose-600">
+            <button type="button" onClick={() => emitChange('')} className="mt-1.5 w-full rounded-md py-1 text-[11px] font-bold text-slate-500 hover:bg-slate-50 hover:text-rose-600">
               Clear date
             </button>
           )}

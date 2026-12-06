@@ -95,6 +95,19 @@ const isCredentialAuthRequest = (url = '') => (
   /\/auth\/(login|register|forgot-password|reset-password)/.test(url)
 );
 
+const shouldRefreshNotifications = (config) => {
+  if (config?.skipNotificationRefresh) return false;
+  const url = String(config?.url || '');
+  return /\/reports\/dashboard(?:\?|$)/.test(url) || url === '/reports/dashboard';
+};
+
+const notifyDashboardLoaded = (config) => {
+  if (!shouldRefreshNotifications(config)) return;
+  window.dispatchEvent(new CustomEvent('innkeeper:dashboard-loaded', {
+    detail: { method: config?.method, url: config?.url }
+  }));
+};
+
 // Response Interceptor: handle 401 & token refresh
 api.interceptors.response.use(
   (response) => {
@@ -106,6 +119,7 @@ api.interceptors.response.use(
         dispatchToast('success', getSuccessMessage(response), operationKey(response.config, response.status));
       }
     }
+    notifyDashboardLoaded(response.config);
     return response;
   },
   async (error) => {

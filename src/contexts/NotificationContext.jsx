@@ -33,13 +33,19 @@ export const NotificationProvider = ({ children }) => {
     requestGeneration.current += 1;
     setNotifications([]);
     setUnreadCount(0);
-    fetchNotifications();
-    const interval = setInterval(() => {
-      if (document.visibilityState === 'visible') fetchNotifications();
-    }, 10000);
+    let debounceTimer;
+    const onDashboardLoaded = () => {
+      if (document.visibilityState !== 'visible') return;
+      window.clearTimeout(debounceTimer);
+      debounceTimer = window.setTimeout(() => {
+        fetchNotifications();
+      }, 200);
+    };
+    window.addEventListener('innkeeper:dashboard-loaded', onDashboardLoaded);
     return () => {
       requestGeneration.current += 1;
-      clearInterval(interval);
+      window.clearTimeout(debounceTimer);
+      window.removeEventListener('innkeeper:dashboard-loaded', onDashboardLoaded);
     };
   }, [fetchNotifications]);
 

@@ -10,6 +10,7 @@ import { PhoneInput } from '../../components/ui/PhoneInput';
 import { Select } from '../../components/ui/Select';
 import { DataSkeleton } from '../../components/ui/DataSkeleton';
 import { DatePicker } from '../../components/ui/DatePicker';
+import { TimePicker } from '../../components/ui/TimePicker';
 import { useAuth } from '../../contexts/AuthContext';
 import { useCurrency } from '../../hooks/useCurrency';
 import {
@@ -47,6 +48,7 @@ export const StaffPage = () => {
   const [salaryHistory, setSalaryHistory] = useState([]);
   const [advances, setAdvances] = useState([]);
   const [loading,     setLoading]     = useState(true);
+  const [savingStaff, setSavingStaff] = useState(false);
   const [message,     setMessage]     = useState('');
   const [error,       setError]       = useState('');
 
@@ -120,8 +122,8 @@ export const StaffPage = () => {
   const fetchMasters = useCallback(async () => {
     try {
       const [deptRes, desigRes] = await Promise.all([
-        api.get('/staff/departments'),
-        api.get('/staff/designations')
+        api.get('/staff/departments', { skipToast: true }),
+        api.get('/staff/designations', { skipToast: true })
       ]);
       if (deptRes.data?.success) setDepartments(deptRes.data.data || []);
       if (desigRes.data?.success) setDesignations(desigRes.data.data || []);
@@ -187,6 +189,8 @@ export const StaffPage = () => {
   // ── Staff CRUD ──────────────────────────────────────────────────────────────
   const handleCreateStaff = async (e) => {
     e.preventDefault();
+    if (savingStaff) return;
+    setSavingStaff(true);
     try {
       const res = await api.post('/staff', staffForm);
       if (res.data.success) {
@@ -202,6 +206,7 @@ export const StaffPage = () => {
         fetchStaff();
       }
     } catch (err) { showErr(err.response?.data?.message || 'Failed to add staff.'); }
+    finally { setSavingStaff(false); }
   };
 
   const handleUpdateStaff = async (e) => {
@@ -562,19 +567,19 @@ export const StaffPage = () => {
                           {!joined ? (
                             <span className="font-mono text-slate-400">—</span>
                           ) : rec ? (
-                            <input
-                              type="time"
-                              defaultValue={rec.checkInTime || ''}
-                              key={`in-${rec._id}-${rec.checkInTime || 'empty'}`}
-                              disabled={rec.status === 'absent' || rec.status === 'on_leave'}
-                              onBlur={(e) => {
-                                if (e.target.value !== (rec.checkInTime || '')) {
-                                  handleAdminTimeChange(rec, 'checkInTime', e.target.value);
-                                }
-                              }}
-                              className="w-[7.5rem] rounded-md border border-slate-200 bg-white px-2 py-1 font-mono text-xs font-bold text-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400"
-                              title="Admin can edit clock-in time"
-                            />
+                            <div className="w-[9.5rem]" title="Admin can edit clock-in time">
+                              <TimePicker
+                                value={rec.checkInTime || ''}
+                                disabled={rec.status === 'absent' || rec.status === 'on_leave'}
+                                placeholder="Select time"
+                                className="!px-2 !py-1.5 !text-xs font-mono font-bold text-emerald-700"
+                                onChange={(e) => {
+                                  if (e.target.value !== (rec.checkInTime || '')) {
+                                    handleAdminTimeChange(rec, 'checkInTime', e.target.value);
+                                  }
+                                }}
+                              />
+                            </div>
                           ) : (
                             <span className="font-mono text-slate-400">—</span>
                           )}
@@ -583,19 +588,19 @@ export const StaffPage = () => {
                           {!joined ? (
                             <span className="font-mono text-slate-400">—</span>
                           ) : rec ? (
-                            <input
-                              type="time"
-                              defaultValue={rec.checkOutTime || ''}
-                              key={`out-${rec._id}-${rec.checkOutTime || 'empty'}`}
-                              disabled={rec.status === 'absent' || rec.status === 'on_leave'}
-                              onBlur={(e) => {
-                                if (e.target.value !== (rec.checkOutTime || '')) {
-                                  handleAdminTimeChange(rec, 'checkOutTime', e.target.value);
-                                }
-                              }}
-                              className="w-[7.5rem] rounded-md border border-slate-200 bg-white px-2 py-1 font-mono text-xs text-slate-600 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400"
-                              title="Admin can edit clock-out time"
-                            />
+                            <div className="w-[9.5rem]" title="Admin can edit clock-out time">
+                              <TimePicker
+                                value={rec.checkOutTime || ''}
+                                disabled={rec.status === 'absent' || rec.status === 'on_leave'}
+                                placeholder="Select time"
+                                className="!px-2 !py-1.5 !text-xs font-mono text-slate-600"
+                                onChange={(e) => {
+                                  if (e.target.value !== (rec.checkOutTime || '')) {
+                                    handleAdminTimeChange(rec, 'checkOutTime', e.target.value);
+                                  }
+                                }}
+                              />
+                            </div>
                           ) : (
                             <span className="font-mono text-slate-400">—</span>
                           )}
@@ -983,8 +988,8 @@ export const StaffPage = () => {
               onChange={(e) => setStaffForm({ ...staffForm, fixedDeductions: e.target.value })} />
           </div>
           <div className="flex justify-end gap-3 pt-3">
-            <Button variant="secondary" type="button" onClick={() => setIsAddStaffOpen(false)}>Cancel</Button>
-            <Button variant="primary" type="submit">Onboard Employee</Button>
+            <Button variant="secondary" type="button" disabled={savingStaff} onClick={() => setIsAddStaffOpen(false)}>Cancel</Button>
+            <Button variant="primary" type="submit" loading={savingStaff}>Onboard Employee</Button>
           </div>
         </form>
       </Modal>
@@ -1130,12 +1135,18 @@ export const StaffPage = () => {
               ]} />
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Input label="Clock In" type="time" value={attForm.checkInTime}
+            <TimePicker
+              label="Clock In"
+              value={attForm.checkInTime}
               disabled={['absent', 'on_leave'].includes(attForm.status)}
-              onChange={(e) => setAttForm({ ...attForm, checkInTime: e.target.value })} />
-            <Input label="Clock Out" type="time" value={attForm.checkOutTime}
+              onChange={(e) => setAttForm({ ...attForm, checkInTime: e.target.value })}
+            />
+            <TimePicker
+              label="Clock Out"
+              value={attForm.checkOutTime}
               disabled={['absent', 'on_leave'].includes(attForm.status)}
-              onChange={(e) => setAttForm({ ...attForm, checkOutTime: e.target.value })} />
+              onChange={(e) => setAttForm({ ...attForm, checkOutTime: e.target.value })}
+            />
           </div>
           <Input label="Notes" value={attForm.notes}
             onChange={(e) => setAttForm({ ...attForm, notes: e.target.value })}

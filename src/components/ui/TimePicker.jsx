@@ -65,13 +65,21 @@ export const TimePicker = ({
   const openRef = useRef(false);
   const draggingRef = useRef(false);
   const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState(value);
   const [popupStyle, setPopupStyle] = useState(null);
   const [mode, setMode] = useState('hour');
-  const parts = useMemo(() => toParts(value), [value]);
+  const activeValue = open ? draft : value;
+  const parts = useMemo(() => toParts(activeValue), [activeValue]);
   openRef.current = open;
 
   useEffect(() => {
-    if (open) setMode('hour');
+    if (!open) setDraft(value);
+  }, [value, open]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    setMode('hour');
+    setDraft(value);
   }, [open]);
 
   useEffect(() => {
@@ -137,11 +145,12 @@ export const TimePicker = ({
   }, []);
 
   const emitChange = (nextValue) => {
+    setDraft(nextValue);
     onChange?.({ target: { name, value: nextValue } });
   };
 
   const selectPart = (next) => {
-    const merged = { ...parts, ...next };
+    const merged = { ...toParts(draft || value), ...next };
     emitChange(to24h(merged.hour12, merged.minutes, merged.period));
   };
 
