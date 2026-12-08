@@ -116,13 +116,42 @@ export const SubscriptionSelection = () => {
 
     setCheckoutBusy(true);
     try {
-      const sdkLoaded = await loadRazorpay();
-      if (!sdkLoaded) throw new Error('Razorpay Checkout could not be loaded. Check your connection and try again.');
       const { data } = await api.post('/subscriptions/orders', { selectedModules: selected, billingCycle });
       const checkout = data.data;
-      if (!checkout.keyId || checkout.keyId.includes('placeholder')) {
-        throw new Error('Razorpay is not configured yet. Please contact the platform administrator.');
+
+      const goToSuccess = async () => {
+        await refreshUser();
+        navigate('/subscription/success', {
+          replace: true,
+          state: {
+            amount: checkout.finalAmount,
+            billingCycle: checkout.billingCycle,
+            modules: checkout.selectedModules
+          }
+        });
+      };
+
+      const finishVerifiedCheckout = async (payment) => {
+        await api.post('/subscriptions/verify', {
+          razorpayOrderId: payment.razorpay_order_id,
+          razorpayPaymentId: payment.razorpay_payment_id,
+          razorpaySignature: payment.razorpay_signature
+        });
+        await goToSuccess();
+      };
+
+      // Temporary: no live Razorpay keys → verify + activate immediately. Put real RAZORPAY_* keys later for Checkout.
+      if (checkout.mockCheckout || !checkout.keyId || String(checkout.keyId).includes('placeholder')) {
+        await finishVerifiedCheckout({
+          razorpay_order_id: checkout.order.id,
+          razorpay_payment_id: `pay_mock_${Date.now()}`,
+          razorpay_signature: 'mock_dev_signature'
+        });
+        return;
       }
+
+      const sdkLoaded = await loadRazorpay();
+      if (!sdkLoaded) throw new Error('Razorpay Checkout could not be loaded. Check your connection and try again.');
       const razorpay = new window.Razorpay({
         key: checkout.keyId,
         amount: checkout.order.amount,
@@ -135,20 +164,7 @@ export const SubscriptionSelection = () => {
         theme: { color: '#b77932' },
         handler: async (response) => {
           try {
-            await api.post('/subscriptions/verify', {
-              razorpayOrderId: response.razorpay_order_id,
-              razorpayPaymentId: response.razorpay_payment_id,
-              razorpaySignature: response.razorpay_signature
-            });
-            await refreshUser();
-            navigate('/subscription/success', {
-              replace: true,
-              state: {
-                amount: checkout.finalAmount,
-                billingCycle: checkout.billingCycle,
-                modules: checkout.selectedModules
-              }
-            });
+            await finishVerifiedCheckout(response);
           } catch (verificationError) {
             navigate('/subscription/failure', {
               replace: true,
@@ -300,7 +316,10 @@ export const SubscriptionSelection = () => {
                 ? 'Schedule module removals'
                 : 'Continue to Razorpay'}
             </Button>
-            <p className="flex items-center justify-center gap-1 text-center text-xs text-slate-500"><LockKeyhole className="h-3 w-3" />Modules activate only after payment verification.</p>
+            <p className="flex items-center justify-center gap-1 text-center text-xs text-slate-500">
+              <LockKeyhole className="h-3 w-3" />
+              Test mode: activates without Razorpay until live keys are configured in the API .env.
+            </p>
           </Card>
         </aside>
       </div>
