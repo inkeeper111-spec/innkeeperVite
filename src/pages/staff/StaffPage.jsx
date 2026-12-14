@@ -235,6 +235,7 @@ export const StaffPage = () => {
   const [isAttMarkOpen,     setIsAttMarkOpen]     = useState(false);
   const [isSalaryOpen,      setIsSalaryOpen]      = useState(false);
   const [editingStaff,      setEditingStaff]      = useState(null);
+  const [editingShift,      setEditingShift]      = useState(null);
 
   // Forms
   const [staffForm, setStaffForm] = useState({
@@ -466,6 +467,55 @@ export const StaffPage = () => {
     ? ALL_WEEKDAYS.filter((day) => !(shiftForm.weekdays || []).includes(day))
     : []);
 
+  const closeShiftModal = () => {
+    setIsAddShiftOpen(false);
+    setEditingShift(null);
+    setShiftForm({ ...DEFAULT_SHIFT_FORM });
+  };
+
+  const openCreateShift = (userId = '') => {
+    setEditingShift(null);
+    setShiftForm({
+      ...DEFAULT_SHIFT_FORM,
+      userId: userId || ''
+    });
+    if (userId) {
+      const generalShift = shifts.find((sh) => (
+        String(sh.userId?._id || sh.userId) === String(userId)
+        && sh.isGeneral
+        && sh.status !== 'cancelled'
+      ));
+      if (generalShift) {
+        setShiftForm({
+          ...DEFAULT_SHIFT_FORM,
+          userId,
+          generalStartTime: generalShift.startTime || '',
+          generalEndTime: generalShift.endTime || ''
+        });
+      }
+    }
+    setIsAddShiftOpen(true);
+  };
+
+  const openEditShift = (shift) => {
+    const isGeneral = Boolean(shift?.isGeneral)
+      || (Array.isArray(shift?.weekdays) && shift.weekdays.length === 7);
+    setEditingShift(shift);
+    setShiftForm({
+      userId: shift?.userId?._id || shift?.userId || '',
+      isGeneral,
+      weekdays: !isGeneral && Array.isArray(shift?.weekdays) && shift.weekdays.length
+        ? [...shift.weekdays]
+        : [...DEFAULT_SHIFT_FORM.weekdays],
+      startTime: shift?.startTime || '',
+      endTime: shift?.endTime || '',
+      generalStartTime: '',
+      generalEndTime: '',
+      notes: shift?.notes || ''
+    });
+    setIsAddShiftOpen(true);
+  };
+
   const applyStaffToShiftForm = (userId) => {
     const generalShift = shifts.find((sh) => (
       String(sh.userId?._id || sh.userId) === String(userId)
@@ -679,7 +729,7 @@ export const StaffPage = () => {
             </>
           )}
           {activeTab === 'shifts' && (
-            <Button variant="outline" size="sm" icon={Calendar} onClick={() => setIsAddShiftOpen(true)}>
+            <Button variant="outline" size="sm" icon={Calendar} onClick={() => openCreateShift()}>
               Schedule Shift
             </Button>
           )}
@@ -808,11 +858,7 @@ export const StaffPage = () => {
                           )}
                           {!shiftReady && (
                             <Button size="sm" variant="outline" icon={Calendar} onClick={() => {
-                              setShiftForm((prev) => ({
-                                ...prev,
-                                userId: s.userId?._id || ''
-                              }));
-                              setIsAddShiftOpen(true);
+                              openCreateShift(s.userId?._id || '');
                             }}>
                               Assign Shift
                             </Button>
@@ -1238,13 +1284,14 @@ export const StaffPage = () => {
             <div className="py-12 text-center text-slate-400 text-xs">No shifts scheduled yet.</div>
           ) : (
             <div className="overflow-x-auto">
-              <PaginatedTable tableClassName="w-full min-w-[650px] text-left text-xs">
+              <PaginatedTable tableClassName="w-full min-w-[760px] text-left text-xs">
                 <thead>
                   <tr className="border-b border-slate-100 text-slate-400 uppercase font-semibold">
                     <th className="pb-3">Staff Member</th>
                     <th className="pb-3">Days</th>
                     <th className="pb-3">Hours</th>
-                    <th className="pb-3 text-right">Status</th>
+                    <th className="pb-3">Status</th>
+                    <th className="pb-3 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -1253,7 +1300,12 @@ export const StaffPage = () => {
                       <td className="py-3 font-semibold text-slate-800">{sh.userId?.name}</td>
                       <td className="py-3 text-slate-600">{formatShiftDays(sh)}</td>
                       <td className="py-3 font-mono font-semibold text-brand-700">{formatTimeRange12h(sh.startTime, sh.endTime)}</td>
-                      <td className="py-3 text-right"><Badge variant={sh.status}>{sh.status}</Badge></td>
+                      <td className="py-3"><Badge variant={sh.status}>{sh.status}</Badge></td>
+                      <td className="py-3 text-right">
+                        <Button size="sm" variant="secondary" icon={Pencil} onClick={() => openEditShift(sh)}>
+                          Edit
+                        </Button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -1562,7 +1614,7 @@ export const StaffPage = () => {
       </Modal>
 
       {/* Schedule Shift */}
-      <Modal isOpen={isAddShiftOpen} onClose={() => setIsAddShiftOpen(false)} title="Schedule Work Shift">
+      <Modal isOpen={isAddShiftOpen} onClose={closeShiftModal} title={editingShift ? 'Edit Work Shift' : 'Schedule Work Shift'}>
         <form onSubmit={async (e) => {
           e.preventDefault();
           try {
@@ -1574,7 +1626,8 @@ export const StaffPage = () => {
               showErr('Set both start time and end time.');
               return;
             }
-            const needsGeneralFill = !shiftForm.isGeneral && remainingGeneralWeekdays.length > 0;
+            const isEditing = Boolean(editingShift?._id);
+            const needsGeneralFill = !isEditing && !shiftForm.isGeneral && remainingGeneralWeekdays.length > 0;
             if (needsGeneralFill && (!shiftForm.generalStartTime || !shiftForm.generalEndTime)) {
               showErr('Set general start/end time for the G weekdays.');
               return;
@@ -1595,23 +1648,35 @@ export const StaffPage = () => {
                 payload.generalEndTime = shiftForm.generalEndTime;
               }
             }
-            const res = await api.post('/staff/shifts', payload);
-            setIsAddShiftOpen(false);
-            setShiftForm({ ...DEFAULT_SHIFT_FORM });
-            if (res.data?.invite?.sent) {
-              showMsg('Shift scheduled. Invitation OTP emailed to staff.');
-              if (res.data.invite.devOtp) showMsg(`Dev OTP: ${res.data.invite.devOtp}`);
-            } else if (res.data?.generalShift) {
-              showMsg('Specific + general shifts saved.');
+            if (isEditing) {
+              await api.patch(`/staff/shifts/${editingShift._id}`, {
+                isGeneral: payload.isGeneral,
+                startTime: payload.startTime,
+                endTime: payload.endTime,
+                weekdays: payload.isGeneral ? ALL_WEEKDAYS : payload.weekdays,
+                notes: payload.notes
+              });
+              closeShiftModal();
+              showMsg(payload.isGeneral ? 'General shift updated.' : 'Weekday shift updated.');
             } else {
-              showMsg(payload.isGeneral ? 'General shift saved for all days.' : 'Weekday shift scheduled.');
+              const res = await api.post('/staff/shifts', payload);
+              closeShiftModal();
+              if (res.data?.invite?.sent) {
+                showMsg('Shift scheduled. Invitation OTP emailed to staff.');
+                if (res.data.invite.devOtp) showMsg(`Dev OTP: ${res.data.invite.devOtp}`);
+              } else if (res.data?.generalShift) {
+                showMsg('Specific + general shifts saved.');
+              } else {
+                showMsg(payload.isGeneral ? 'General shift saved for all days.' : 'Weekday shift scheduled.');
+              }
             }
             await Promise.all([fetchShifts(), fetchStaff()]);
           } catch (err) {
-            showErr(err.response?.data?.message || 'Failed to schedule shift.');
+            showErr(err.response?.data?.message || (editingShift ? 'Failed to update shift.' : 'Failed to schedule shift.'));
           }
         }} className="space-y-4">
           <Select label="Staff Member" required value={shiftForm.userId}
+            disabled={Boolean(editingShift)}
             onChange={(e) => applyStaffToShiftForm(e.target.value)}>
             <option value="">-- Choose Employee --</option>
             {staff.map((s) => (
@@ -1690,7 +1755,7 @@ export const StaffPage = () => {
               onChange={(e) => setShiftForm({ ...shiftForm, endTime: e.target.value })}
             />
           </div>
-          {!shiftForm.isGeneral && remainingGeneralWeekdays.length > 0 && (
+          {!editingShift && !shiftForm.isGeneral && remainingGeneralWeekdays.length > 0 && (
             <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50/60 p-3">
               <div className="flex items-start gap-2">
                 <span className="mt-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-500 px-1.5 text-[10px] font-black text-white">
@@ -1725,7 +1790,7 @@ export const StaffPage = () => {
             </div>
           )}
           <div className="flex justify-end gap-3 pt-3">
-            <Button variant="secondary" type="button" onClick={() => setIsAddShiftOpen(false)}>Cancel</Button>
+            <Button variant="secondary" type="button" onClick={closeShiftModal}>Cancel</Button>
             <Button
               variant="primary"
               type="submit"
@@ -1735,13 +1800,14 @@ export const StaffPage = () => {
                 || !shiftForm.endTime
                 || (!shiftForm.isGeneral && !(shiftForm.weekdays || []).length)
                 || (
-                  !shiftForm.isGeneral
+                  !editingShift
+                  && !shiftForm.isGeneral
                   && remainingGeneralWeekdays.length > 0
                   && (!shiftForm.generalStartTime || !shiftForm.generalEndTime)
                 )
               }
             >
-              Assign Shift
+              {editingShift ? 'Save Shift' : 'Assign Shift'}
             </Button>
           </div>
         </form>
