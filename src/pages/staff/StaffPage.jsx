@@ -427,6 +427,17 @@ export const StaffPage = () => {
     ));
   };
 
+  const staffInvitePending = (profile) => {
+    if (typeof profile?.invitePending === 'boolean') return profile.invitePending;
+    return Boolean(profile?.userId?.mustSetPassword);
+  };
+
+  const staffLoginReady = (profile) => (
+    staffHasShiftConfigured(profile?.userId)
+    && !staffInvitePending(profile)
+    && profile?.userId?.isActive !== false
+  );
+
   const staffClockDefaults = (userId, date = attendanceDate) => {
     const uid = String(userId?._id || userId || '');
     const target = dayjs(date);
@@ -660,7 +671,7 @@ export const StaffPage = () => {
     const existing = attendanceMap[uid] || null;
     if (existing) return { ...s, attendanceRecord: existing };
     // Past day + shift configured + no punch → show as leave (admin can still edit)
-    if (isPastAttendanceDate && staffHasShiftConfigured(uid) && s.status === 'active') {
+    if (isPastAttendanceDate && staffLoginReady(s) && s.status === 'active') {
       return {
         ...s,
         attendanceRecord: {
@@ -792,7 +803,8 @@ export const StaffPage = () => {
                 <tbody className="divide-y divide-slate-100">
                   {staff.map((s) => {
                     const shiftReady = staffHasShiftConfigured(s.userId);
-                    const needsInvite = Boolean(s.userId?.mustSetPassword);
+                    const needsInvite = staffInvitePending(s);
+                    const loginReady = staffLoginReady(s);
                     return (
                     <tr key={s._id} className="hover:bg-slate-50 transition-colors">
                       <td className="py-3.5">
@@ -827,6 +839,8 @@ export const StaffPage = () => {
                           <Badge variant="pending">Shift not configured</Badge>
                         ) : needsInvite ? (
                           <Badge variant="pending">Invite pending</Badge>
+                        ) : !loginReady ? (
+                          <Badge variant="pending">Inactive</Badge>
                         ) : (
                           <Badge variant={s.status}>{s.status}</Badge>
                         )}
@@ -851,7 +865,7 @@ export const StaffPage = () => {
                               Resend Invite
                             </Button>
                           )}
-                          {shiftReady && !needsInvite && (s.status === 'active' || s.status === 'inactive') && (
+                          {loginReady && (s.status === 'active' || s.status === 'inactive') && (
                             <Button size="sm" variant="outline" onClick={() => handleStatusToggle(s)}>
                               {s.status === 'active' ? 'Deactivate' : 'Activate'}
                             </Button>
@@ -913,6 +927,8 @@ export const StaffPage = () => {
                     const rec = s.attendanceRecord;
                     const joined = hasJoinedByDate(s, attendanceDate);
                     const shiftOk = staffHasShiftConfigured(s.userId);
+                    const invitePending = staffInvitePending(s);
+                    const attendanceReady = staffLoginReady(s);
                     const canEditTimes = Boolean(rec) && !rec._virtual && !['absent', 'on_leave'].includes(rec.status);
                     return (
                       <tr key={s._id} className={`transition-colors ${joined ? 'hover:bg-slate-50' : 'bg-slate-50/70'}`}>
@@ -970,6 +986,8 @@ export const StaffPage = () => {
                             <span className="text-[11px] font-bold uppercase tracking-wide text-slate-400">Not joined</span>
                           ) : !shiftOk ? (
                             <span className="text-[11px] font-bold uppercase tracking-wide text-amber-700">Shift not configured</span>
+                          ) : invitePending ? (
+                            <span className="text-[11px] font-bold uppercase tracking-wide text-amber-700">Invite pending</span>
                           ) : rec ? (
                             <div className="flex flex-col gap-1">
                               <span className={`w-fit text-[11px] font-bold px-2 py-0.5 rounded-full border capitalize ${STATUS_COLORS[rec.status] || ''}`}>
@@ -987,7 +1005,7 @@ export const StaffPage = () => {
                         </td>
                         <td className="py-3 text-slate-400 text-[11px]">{joined ? (rec?.notes || '—') : '—'}</td>
                         <td className="py-3 text-right">
-                          {joined && shiftOk ? (
+                          {joined && attendanceReady ? (
                             <div className="flex justify-end gap-1 flex-wrap">
                               {['present','absent','late','half_day','on_leave'].map((st) => (
                                 <button key={st}
@@ -1008,6 +1026,8 @@ export const StaffPage = () => {
                                 </button>
                               ))}
                             </div>
+                          ) : joined && invitePending ? (
+                            <span className="text-[10px] font-semibold uppercase tracking-wide text-amber-600">Invite pending</span>
                           ) : joined ? (
                             <span className="text-[10px] font-semibold uppercase tracking-wide text-amber-600">Need shift</span>
                           ) : (

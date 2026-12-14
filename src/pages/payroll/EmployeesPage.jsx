@@ -191,9 +191,11 @@ export default function EmployeesPage() {
             {
               key: 'status',
               label: 'Status',
-              render: (r) => (r.shiftConfigured
-                ? (r.isActive ? 'Active' : 'Inactive')
-                : 'Shift not configured')
+              render: (r) => (!r.shiftConfigured
+                ? 'Shift not configured'
+                : r.invitePending || r.userId?.mustSetPassword
+                  ? 'Invite pending'
+                  : (r.userId?.isActive === false || !r.isActive ? 'Inactive' : 'Active'))
             },
             { key: 'a', label: '', render: (r) => <Button size="sm" variant="secondary" onClick={() => openEdit(r)}>Edit</Button> }
           ]}
