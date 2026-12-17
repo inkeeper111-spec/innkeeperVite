@@ -23,7 +23,7 @@ describe('PhoneInput', () => {
 
     expect(screen.getByRole('button', { name: /country calling code/i })).toHaveTextContent('IN +91');
     expect(screen.getByRole('textbox', { name: /Phone/ })).toHaveAttribute('type', 'tel');
-    expect(screen.getByRole('textbox', { name: /Phone/ })).toHaveAttribute('placeholder', '9876543210');
+    expect(screen.getByRole('textbox', { name: /Phone/ })).toHaveAttribute('placeholder', 'Enter phone number');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 

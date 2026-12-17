@@ -14,9 +14,9 @@ import { TimePicker } from '../../components/ui/TimePicker';
 import { useAuth } from '../../contexts/AuthContext';
 import { useCurrency } from '../../hooks/useCurrency';
 import {
-  UserCheck, PlusCircle, Calendar, Clock, CheckCircle2,
+  UserCheck, PlusCircle, Calendar, Clock,
   DollarSign, Pencil, ClipboardList, BarChart3,
-  TrendingDown, AlertTriangle, CreditCard, ChevronDown
+  TrendingDown, CreditCard, ChevronDown
 } from 'lucide-react';
 import dayjs from 'dayjs';
 import { formatTime12h, formatTimeRange12h } from '../../utils/timeFormat';
@@ -197,6 +197,36 @@ const formatShiftDays = (shift) => {
 
 const ALL_WEEKDAYS = [0, 1, 2, 3, 4, 5, 6];
 
+const EMPTY_STAFF_FORM = {
+  name: '',
+  email: '',
+  role: '',
+  department: '',
+  designation: '',
+  phone: '',
+  employeeId: '',
+  joiningDate: '',
+  salary: 0,
+  allowances: 0,
+  fixedDeductions: 0
+};
+
+const nextEmployeeIdFromStaff = (rows = []) => {
+  const existing = new Set(rows.map((row) => String(row.employeeId || '').toUpperCase()));
+  let max = 1000;
+  rows.forEach((row) => {
+    const match = String(row.employeeId || '').trim().match(/^EMP-(\d+)$/i);
+    if (match) max = Math.max(max, Number(match[1]));
+  });
+  let next = max + 1;
+  let candidate = `EMP-${String(next).padStart(4, '0')}`;
+  while (existing.has(candidate.toUpperCase())) {
+    next += 1;
+    candidate = `EMP-${String(next).padStart(4, '0')}`;
+  }
+  return candidate;
+};
+
 const DEFAULT_SHIFT_FORM = {
   userId: '',
   isGeneral: false,
@@ -220,8 +250,6 @@ export const StaffPage = () => {
   const [advances, setAdvances] = useState([]);
   const [loading,     setLoading]     = useState(true);
   const [savingStaff, setSavingStaff] = useState(false);
-  const [message,     setMessage]     = useState('');
-  const [error,       setError]       = useState('');
 
   // Date filters
   const [attendanceDate, setAttendanceDate] = useState(dayjs().format('YYYY-MM-DD'));
@@ -238,12 +266,7 @@ export const StaffPage = () => {
   const [editingShift,      setEditingShift]      = useState(null);
 
   // Forms
-  const [staffForm, setStaffForm] = useState({
-    name: '', email: '', role: 'receptionist',
-    department: 'front_desk', designation: 'Front Desk Agent', phone: '',
-    employeeId: '', joiningDate: dayjs().format('YYYY-MM-DD'),
-    salary: 0, allowances: 0, fixedDeductions: 0
-  });
+  const [staffForm, setStaffForm] = useState({ ...EMPTY_STAFF_FORM });
   const [editForm,  setEditForm]  = useState({});
   const [departments, setDepartments] = useState([]);
   const [designations, setDesignations] = useState([]);
@@ -280,8 +303,18 @@ export const StaffPage = () => {
     notes: ''
   });
 
-  const showMsg = (msg) => { setMessage(msg); setTimeout(() => setMessage(''), 4000); };
-  const showErr = (msg) => { setError(msg);   setTimeout(() => setError(''),   4000); };
+  const showMsg = (msg) => {
+    if (!msg) return;
+    window.dispatchEvent(new CustomEvent('innkeeper:toast', {
+      detail: { type: 'success', message: msg }
+    }));
+  };
+  const showErr = (msg) => {
+    if (!msg) return;
+    window.dispatchEvent(new CustomEvent('innkeeper:toast', {
+      detail: { type: 'error', message: msg }
+    }));
+  };
 
   const fetchStaff = useCallback(async () => {
     const res = await api.get('/staff');
@@ -356,44 +389,57 @@ export const StaffPage = () => {
   }, [activeTab]);
 
   // ── Staff CRUD ──────────────────────────────────────────────────────────────
+  const resetStaffForm = () => setStaffForm({ ...EMPTY_STAFF_FORM });
+
+  const closeAddStaffModal = () => {
+    setIsAddStaffOpen(false);
+    resetStaffForm();
+  };
+
+  const openAddStaffModal = async () => {
+    const previewId = nextEmployeeIdFromStaff(staff);
+    setStaffForm({ ...EMPTY_STAFF_FORM, employeeId: previewId });
+    setIsAddStaffOpen(true);
+    try {
+      const res = await api.get('/staff/next-employee-id', { skipToast: true });
+      const nextId = res.data?.data?.employeeId || previewId;
+      setStaffForm((prev) => ({ ...prev, employeeId: nextId }));
+    } catch {
+      setStaffForm((prev) => ({ ...prev, employeeId: previewId }));
+    }
+  };
+
   const handleCreateStaff = async (e) => {
     e.preventDefault();
     if (savingStaff) return;
     setSavingStaff(true);
     try {
-      const res = await api.post('/staff', staffForm);
-      if (res.data.success) {
-        setIsAddStaffOpen(false);
-        setStaffForm({
-          name: '', email: '', role: 'receptionist',
-          department: 'front_desk', designation: 'Front Desk Agent', phone: '',
-          employeeId: '', joiningDate: dayjs().format('YYYY-MM-DD'),
-          salary: 0, allowances: 0, fixedDeductions: 0
-        });
-        showMsg(`${staffForm.name} onboarded successfully.`);
+      const { employeeId, ...payload } = staffForm;
+      const res = await api.post('/staff', payload);
+      if (res.data?.success !== false) {
+        closeAddStaffModal();
         fetchStaff();
       }
-    } catch (err) { showErr(err.response?.data?.message || 'Failed to add staff.'); }
+    } catch (err) { /* API error toast is shown by the shared axios handler */ }
     finally { setSavingStaff(false); }
   };
 
   const handleUpdateStaff = async (e) => {
     e.preventDefault();
     try {
-      await api.patch(`/staff/${editingStaff._id}`, editForm);
+      const { salary, basicSalary, allowances, fixedDeductions, ...payload } = editForm;
+      await api.patch(`/staff/${editingStaff._id}`, payload);
       setIsEditStaffOpen(false);
-      showMsg('Staff profile updated.');
       fetchStaff();
-    } catch (err) { showErr(err.response?.data?.message || 'Failed to update staff.'); }
+    } catch (err) { /* API error toast is shown by the shared axios handler */ }
   };
 
   const handleStatusToggle = async (s) => {
     const nextStatus = s.status === 'active' ? 'inactive' : 'active';
     try {
       await api.patch(`/staff/${s._id}`, { status: nextStatus });
-      showMsg(`Staff marked as ${nextStatus}.`);
       fetchStaff();
-    } catch (err) { showErr(err.response?.data?.message || 'Failed to update status.'); }
+    } catch (err) { /* API error toast is shown by the shared axios handler */ }
   };
 
   const openEdit = (s) => {
@@ -402,11 +448,9 @@ export const StaffPage = () => {
       name:        s.userId?.name || '',
       email:       s.userId?.email || '',
       phone:       s.userId?.phone || '',
+      employeeId:  s.employeeId || '',
       designation: s.designation,
       department:  s.department,
-      salary:      s.salary,
-      allowances:  s.allowances || 0,
-      fixedDeductions: s.fixedDeductions || 0,
       joiningDate: s.joiningDate ? dayjs(s.joiningDate).format('YYYY-MM-DD') : '',
       status:      s.status,
       address:     s.address || '',
@@ -427,9 +471,32 @@ export const StaffPage = () => {
     ));
   };
 
+  const staffShiftLabels = (userId) => {
+    const uid = String(userId?._id || userId || '');
+    if (!uid) return [];
+    const staffShifts = shifts.filter((sh) => (
+      String(sh.userId?._id || sh.userId) === uid
+      && sh.status !== 'cancelled'
+      && (sh.startTime || sh.endTime)
+    ));
+    if (!staffShifts.length) return [];
+    const groups = new Map();
+    staffShifts.forEach((sh) => {
+      const range = formatTimeRange12h(sh.startTime, sh.endTime);
+      if (!groups.has(range)) groups.set(range, []);
+      groups.get(range).push(sh);
+    });
+    if (groups.size === 1) return [...groups.keys()];
+    return [...groups.entries()].map(([range, items]) => {
+      const days = [...new Set(items.map((sh) => formatShiftDays(sh)).filter((day) => day && day !== '—'))];
+      return days.length ? `${days.join(', ')} · ${range}` : range;
+    });
+  };
+
   const staffInvitePending = (profile) => {
     if (typeof profile?.invitePending === 'boolean') return profile.invitePending;
-    return Boolean(profile?.userId?.mustSetPassword);
+    if (profile?.userId?.lastLogin) return Boolean(profile?.userId?.mustSetPassword);
+    return true;
   };
 
   const staffLoginReady = (profile) => (
@@ -569,7 +636,7 @@ export const StaffPage = () => {
       setIsAttMarkOpen(false);
       showMsg('Attendance recorded.');
       fetchAttendance(attForm.date);
-    } catch (err) { showErr(err.response?.data?.message || 'Failed to record attendance.'); }
+    } catch (err) { /* API error toast is shown by the shared axios handler */ }
   };
 
   const handleQuickStatusChange = async (record, newStatus) => {
@@ -610,7 +677,7 @@ export const StaffPage = () => {
         );
       }
       fetchAttendance(attendanceDate);
-    } catch (err) { showErr(err.response?.data?.message || 'Status update failed.'); }
+    } catch (err) { /* API error toast is shown by the shared axios handler */ }
   };
 
   const handleAdminTimeChange = async (record, field, value) => {
@@ -629,9 +696,7 @@ export const StaffPage = () => {
         { skipSuccessToast: true }
       );
       fetchAttendance(attendanceDate);
-    } catch (err) {
-      showErr(err.response?.data?.message || 'Failed to update clock time.');
-    }
+    } catch (err) { /* API error toast is shown by the shared axios handler */ }
   };
 
   // ── Salary ──────────────────────────────────────────────────────────────────
@@ -646,11 +711,10 @@ export const StaffPage = () => {
       if (res.data.success) {
         setIsSalaryOpen(false);
         setSelectedForPay([]);
-        showMsg(res.data.message);
         fetchSalaryHistory();
         fetchSummary(salaryMonth);
       }
-    } catch (err) { showErr(err.response?.data?.message || 'Salary processing failed.'); }
+    } catch (err) { /* API error toast is shown by the shared axios handler */ }
   };
 
   const toggleSelectPay = (id) => {
@@ -745,24 +809,12 @@ export const StaffPage = () => {
             </Button>
           )}
           {activeTab === 'directory' && (
-            <Button variant="primary" size="sm" icon={PlusCircle} onClick={() => setIsAddStaffOpen(true)}>
+            <Button variant="primary" size="sm" icon={PlusCircle} onClick={openAddStaffModal}>
               Add Employee
             </Button>
           )}
         </div>
       </div>
-
-      {/* Banners */}
-      {message && (
-        <div className="p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold rounded-xl flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />{message}
-        </div>
-      )}
-      {error && (
-        <div className="p-3.5 bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold rounded-xl flex items-center gap-2">
-          <AlertTriangle className="w-4 h-4 text-rose-500 flex-shrink-0" />{error}
-        </div>
-      )}
 
       {/* Tabs */}
       <div className="overflow-x-auto border-b border-slate-200">
@@ -827,7 +879,13 @@ export const StaffPage = () => {
                       </td>
                       <td className="py-3.5">
                         {shiftReady ? (
-                          <span className="text-[11px] font-semibold text-emerald-700">Configured</span>
+                          <div className="space-y-0.5">
+                            {(staffShiftLabels(s.userId).length ? staffShiftLabels(s.userId) : ['—']).map((label) => (
+                              <p key={label} className="whitespace-nowrap text-[11px] font-semibold text-emerald-700">
+                                {label}
+                              </p>
+                            ))}
+                          </div>
                         ) : (
                           <span className="text-[11px] font-semibold uppercase tracking-wide text-amber-700">
                             Shift not configured
@@ -847,22 +905,18 @@ export const StaffPage = () => {
                       </td>
                       <td className="py-3.5 text-right">
                         <div className="flex justify-end gap-2 flex-wrap">
-                          {shiftReady && needsInvite && (
+                          {needsInvite && (
                             <Button
                               size="sm"
                               variant="outline"
                               onClick={async () => {
                                 try {
-                                  const res = await api.post(`/staff/${s._id}/resend-invite`);
-                                  showMsg(res.data.message || 'Invitation resent.');
-                                  if (res.data.data?.devOtp) showMsg(`Dev OTP: ${res.data.data.devOtp}`);
+                                  await api.post(`/staff/${s._id}/resend-invite`);
                                   fetchStaff();
-                                } catch (err) {
-                                  showErr(err.response?.data?.message || 'Failed to resend invite.');
-                                }
+                                } catch (err) { /* API error toast is shown by the shared axios handler */ }
                               }}
                             >
-                              Resend Invite
+                              Send invite again
                             </Button>
                           )}
                           {loginReady && (s.status === 'active' || s.status === 'inactive') && (
@@ -1251,12 +1305,9 @@ export const StaffPage = () => {
                   month: advanceForm.month,
                   notes: advanceForm.notes
                 });
-                showMsg('Advance recorded.');
                 setAdvanceForm({ staffProfileId: '', amount: '', month: dayjs().format('YYYY-MM'), notes: '' });
                 fetchAdvances();
-              } catch (err) {
-                showErr(err.response?.data?.message || 'Failed to record advance.');
-              }
+              } catch (err) { /* API error toast is shown by the shared axios handler */ }
             }}
           >
             <Select
@@ -1338,32 +1389,40 @@ export const StaffPage = () => {
       {/* ═══════════════════ MODALS ═══════════════════ */}
 
       {/* Add Staff */}
-      <Modal isOpen={isAddStaffOpen} onClose={() => setIsAddStaffOpen(false)}
+      <Modal isOpen={isAddStaffOpen} onClose={closeAddStaffModal}
         title="Add Staff Member" subtitle="Provision account and department role">
-        <form onSubmit={handleCreateStaff} className="space-y-4">
-          <Input label="Full Name" required value={staffForm.name}
-            onChange={(e) => setStaffForm({ ...staffForm, name: e.target.value })} placeholder="Jane Doe" />
+        <form onSubmit={handleCreateStaff} className="space-y-4" autoComplete="off">
+          <Input label="Full Name" required autoComplete="off" value={staffForm.name}
+            onChange={(e) => setStaffForm({ ...staffForm, name: e.target.value })} placeholder="Enter full name" />
           <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
-            <Input label="Work Email" type="email" required value={staffForm.email}
-              onChange={(e) => setStaffForm({ ...staffForm, email: e.target.value })} />
+            <Input label="Work Email" type="email" required autoComplete="off" value={staffForm.email}
+              onChange={(e) => setStaffForm({ ...staffForm, email: e.target.value })} placeholder="Enter work email" />
             <PhoneInput label="Phone" required value={staffForm.phone}
               defaultCountry="IN"
+              placeholder="Enter phone number"
               onChange={(phone) => setStaffForm({ ...staffForm, phone })} />
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Input label="Employee ID" required value={staffForm.employeeId}
-              onChange={(e) => setStaffForm({ ...staffForm, employeeId: e.target.value })}
-              placeholder="EMP-1001" />
+            <Input
+              label="Employee ID"
+              autoComplete="off"
+              value={staffForm.employeeId || nextEmployeeIdFromStaff(staff)}
+              disabled
+              readOnly
+              placeholder="Auto generated"
+              helperText="Generated automatically"
+            />
             <DatePicker label="Joining Date" required value={staffForm.joiningDate}
               onChange={(e) => setStaffForm({ ...staffForm, joiningDate: e.target.value })} />
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Select label="Department" required value={staffForm.department}
+            <Select label="Department" required placeholder="Select" value={staffForm.department}
               onChange={(e) => setStaffForm({ ...staffForm, department: e.target.value })}
-              options={departmentOptions} />
-            <Select label="System Role" value={staffForm.role}
+              options={[{ label: 'Select', value: '' }, ...departmentOptions]} />
+            <Select label="System Role" placeholder="Select" value={staffForm.role}
               onChange={(e) => setStaffForm({ ...staffForm, role: e.target.value })}
               options={[
+                { label: 'Select', value: '' },
                 { label: 'Receptionist',       value: 'receptionist' },
                 { label: 'Housekeeping Staff',  value: 'housekeeping_staff' },
                 { label: 'Restaurant Staff',    value: 'restaurant_staff' },
@@ -1383,18 +1442,18 @@ export const StaffPage = () => {
               ]} />
           </div>
           {designationOptions ? (
-            <Select label="Designation" required value={staffForm.designation}
+            <Select label="Designation" required placeholder="Select" value={staffForm.designation}
               onChange={(e) => setStaffForm({ ...staffForm, designation: e.target.value })}
-              options={designationOptions} />
+              options={[{ label: 'Select', value: '' }, ...designationOptions]} />
           ) : (
-            <Input label="Designation" required value={staffForm.designation}
-              onChange={(e) => setStaffForm({ ...staffForm, designation: e.target.value })} placeholder="Shift Supervisor" />
+            <Input label="Designation" required autoComplete="off" value={staffForm.designation}
+              onChange={(e) => setStaffForm({ ...staffForm, designation: e.target.value })} placeholder="Enter designation" />
           )}
           <p className="text-xs text-slate-500">
             Salary, PF, ESI and bank details are set later under Payroll → Employees.
           </p>
           <div className="flex justify-end gap-3 pt-3">
-            <Button variant="secondary" type="button" disabled={savingStaff} onClick={() => setIsAddStaffOpen(false)}>Cancel</Button>
+            <Button variant="secondary" type="button" disabled={savingStaff} onClick={closeAddStaffModal}>Cancel</Button>
             <Button variant="primary" type="submit" loading={savingStaff}>Onboard Employee</Button>
           </div>
         </form>
@@ -1419,6 +1478,7 @@ export const StaffPage = () => {
               options={departmentOptions} />
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Input label="Employee ID" value={editForm.employeeId || ''} disabled readOnly />
             <DatePicker label="Joining Date" required value={editForm.joiningDate || ''}
               onChange={(e) => setEditForm({ ...editForm, joiningDate: e.target.value })} />
             <Select label="Employment Status" value={editForm.status || 'active'}
@@ -1439,18 +1499,8 @@ export const StaffPage = () => {
                 onChange={(e) => setEditForm({ ...editForm, designation: e.target.value })} />
             )}
           </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Input label="Basic Salary" type="number" value={editForm.salary || 0}
-              onChange={(e) => setEditForm({ ...editForm, salary: e.target.value, basicSalary: e.target.value })} />
-            <Input label="Address" value={editForm.address || ''}
-              onChange={(e) => setEditForm({ ...editForm, address: e.target.value })} />
-          </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Input label="Allowances" type="number" value={editForm.allowances || 0}
-              onChange={(e) => setEditForm({ ...editForm, allowances: e.target.value })} />
-            <Input label="Fixed Deductions" type="number" value={editForm.fixedDeductions || 0}
-              onChange={(e) => setEditForm({ ...editForm, fixedDeductions: e.target.value })} />
-          </div>
+          <Input label="Address" value={editForm.address || ''}
+            onChange={(e) => setEditForm({ ...editForm, address: e.target.value })} />
           {(editForm.status === 'resigned' || editForm.status === 'terminated') && (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {editForm.status === 'resigned' && (
@@ -1677,23 +1727,12 @@ export const StaffPage = () => {
                 notes: payload.notes
               });
               closeShiftModal();
-              showMsg(payload.isGeneral ? 'General shift updated.' : 'Weekday shift updated.');
             } else {
-              const res = await api.post('/staff/shifts', payload);
+              await api.post('/staff/shifts', payload);
               closeShiftModal();
-              if (res.data?.invite?.sent) {
-                showMsg('Shift scheduled. Invitation OTP emailed to staff.');
-                if (res.data.invite.devOtp) showMsg(`Dev OTP: ${res.data.invite.devOtp}`);
-              } else if (res.data?.generalShift) {
-                showMsg('Specific + general shifts saved.');
-              } else {
-                showMsg(payload.isGeneral ? 'General shift saved for all days.' : 'Weekday shift scheduled.');
-              }
             }
             await Promise.all([fetchShifts(), fetchStaff()]);
-          } catch (err) {
-            showErr(err.response?.data?.message || (editingShift ? 'Failed to update shift.' : 'Failed to schedule shift.'));
-          }
+          } catch (err) { /* API error toast is shown by the shared axios handler */ }
         }} className="space-y-4">
           <Select label="Staff Member" required value={shiftForm.userId}
             disabled={Boolean(editingShift)}

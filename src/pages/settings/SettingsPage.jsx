@@ -67,8 +67,7 @@ export const SettingsPage = () => {
     allowCustomCheckInTime: false,
     allowCustomCheckOutTime: false,
     cancellationPolicy: '',
-    invoicePrefix: 'INV',
-    attendanceLocation: { latitude: '', longitude: '' }
+    invoicePrefix: 'INV'
   });
 
   const [hotelBaseline, setHotelBaseline] = useState(hotelForm);
@@ -110,11 +109,7 @@ export const SettingsPage = () => {
         allowCustomCheckInTime: Boolean(hotel.allowCustomCheckInTime),
         allowCustomCheckOutTime: Boolean(hotel.allowCustomCheckOutTime),
         cancellationPolicy: hotel.cancellationPolicy || '',
-        invoicePrefix: hotel.invoicePrefix || 'INV',
-        attendanceLocation: {
-          latitude: hotel.attendanceLocation?.latitude ?? '',
-          longitude: hotel.attendanceLocation?.longitude ?? ''
-        }
+        invoicePrefix: hotel.invoicePrefix || 'INV'
       };
       setHotelForm(nextHotelForm);
       setHotelBaseline(nextHotelForm);
@@ -150,30 +145,12 @@ export const SettingsPage = () => {
     e.preventDefault();
     setError('');
 
-    const latitude = hotelForm.attendanceLocation.latitude;
-    const longitude = hotelForm.attendanceLocation.longitude;
-    const latitudeChanged = String(latitude) !== String(hotelBaseline.attendanceLocation.latitude);
-    const longitudeChanged = String(longitude) !== String(hotelBaseline.attendanceLocation.longitude);
-    const locationChanged = latitudeChanged || longitudeChanged;
     const payload = {};
 
     Object.keys(hotelForm).forEach((field) => {
-      if (field === 'attendanceLocation' || field === 'fbTaxPercent') return;
+      if (field === 'fbTaxPercent') return;
       if (hotelForm[field] !== hotelBaseline[field]) payload[field] = hotelForm[field];
     });
-    if (locationChanged) {
-      payload.attendanceLocation = {
-        latitude,
-        longitude
-      };
-    }
-
-    const latitudeEmpty = latitude === '' || latitude === null || latitude === undefined;
-    const longitudeEmpty = longitude === '' || longitude === null || longitude === undefined;
-    if (locationChanged && latitudeEmpty !== longitudeEmpty) {
-      setError('Enter both hotel latitude and longitude, or leave both coordinates empty.');
-      return;
-    }
 
     if (hotelForm.fbTaxPercent === '') {
       payload.fbTaxPercent = null;
@@ -209,11 +186,7 @@ export const SettingsPage = () => {
           allowCustomCheckInTime: Boolean(savedHotel.allowCustomCheckInTime ?? hotelForm.allowCustomCheckInTime),
           allowCustomCheckOutTime: Boolean(savedHotel.allowCustomCheckOutTime ?? hotelForm.allowCustomCheckOutTime),
           cancellationPolicy: savedHotel.cancellationPolicy ?? hotelForm.cancellationPolicy,
-          invoicePrefix: savedHotel.invoicePrefix ?? hotelForm.invoicePrefix,
-          attendanceLocation: {
-            latitude: savedHotel.attendanceLocation?.latitude ?? hotelForm.attendanceLocation.latitude,
-            longitude: savedHotel.attendanceLocation?.longitude ?? hotelForm.attendanceLocation.longitude
-          }
+          invoicePrefix: savedHotel.invoicePrefix ?? hotelForm.invoicePrefix
         };
         setHotelForm(nextHotelForm);
         setHotelBaseline(nextHotelForm);
@@ -304,14 +277,6 @@ export const SettingsPage = () => {
               <div className="min-w-0 sm:col-span-2 md:col-span-3">
                 <ReadOnlyField label="Standard Cancellation Policy" value={displayValue(hotelForm.cancellationPolicy)} />
               </div>
-              <ReadOnlyField
-                label="Hotel Latitude"
-                value={displayValue(hotelForm.attendanceLocation.latitude)}
-              />
-              <ReadOnlyField
-                label="Hotel Longitude"
-                value={displayValue(hotelForm.attendanceLocation.longitude)}
-              />
             </dl>
           </Card>
         )}
@@ -477,46 +442,6 @@ export const SettingsPage = () => {
             onChange={(e) => setHotelForm({ ...hotelForm, cancellationPolicy: e.target.value })}
             placeholder="Full refund 24 hours prior to arrival"
           />
-
-          <div className="border-t border-slate-100 pt-4 space-y-3">
-            <div>
-              <h3 className="text-sm font-bold text-slate-800">Attendance Location</h3>
-              <p className="text-xs text-slate-500 mt-1">
-                Employees can check in and out within 50 meters of this location. GPS accuracy must be 25 meters or better.
-              </p>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Input
-                label="Hotel Latitude"
-                type="number"
-                min="-90"
-                max="90"
-                step="any"
-                value={hotelForm.attendanceLocation.latitude}
-                onChange={(e) => setHotelForm({
-                  ...hotelForm,
-                  attendanceLocation: { ...hotelForm.attendanceLocation, latitude: e.target.value }
-                })}
-                placeholder="e.g. 25.7617"
-              />
-              <Input
-                label="Hotel Longitude"
-                type="number"
-                min="-180"
-                max="180"
-                step="any"
-                value={hotelForm.attendanceLocation.longitude}
-                onChange={(e) => setHotelForm({
-                  ...hotelForm,
-                  attendanceLocation: { ...hotelForm.attendanceLocation, longitude: e.target.value }
-                })}
-                placeholder="e.g. -80.1918"
-              />
-            </div>
-            <p className="text-[11px] text-slate-500">
-              Leave both coordinates empty to disable GPS attendance until the hotel location is configured.
-            </p>
-          </div>
         </form>
       </Modal>
 

@@ -1,96 +1,213 @@
-import React, { useState } from 'react';
-import { useSearchParams, useNavigate, Link } from 'react-router-dom';
+import React, { useMemo, useState } from 'react';
+import { useSearchParams, useNavigate } from 'react-router-dom';
+import { Eye, EyeOff, Lock, Mail, ChevronsLeft } from 'lucide-react';
 import api from '../../api/axios';
-import { Button } from '../../components/ui/Button';
-import { PasswordInput } from '../../components/ui/PasswordInput';
-import { CheckCircle2 } from 'lucide-react';
+import { NestnnLogo } from '../../components/ui/NestnnLogo';
+
+const policyError = (password) => {
+  if (!password) return '';
+  const errors = [];
+  if (password.length < 12) errors.push('at least 12 characters');
+  if (!/[A-Z]/.test(password)) errors.push('one uppercase letter');
+  if (!/[a-z]/.test(password)) errors.push('one lowercase letter');
+  if (!/\d/.test(password)) errors.push('one number');
+  if (!/[!@#$%^&*(),.?":{}|<>]/.test(password)) errors.push('one special character');
+  if (errors.length) return `Password must contain: ${errors.join(', ')}`;
+  if (password.trim().toLowerCase().includes('password')) {
+    return 'Password must not contain your name or the word password';
+  }
+  return '';
+};
 
 export const SetPassword = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const [token] = useState(searchParams.get('token') || '');
+  const token = searchParams.get('token') || '';
+  const email = searchParams.get('email') || '';
   const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [showNew, setShowNew] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
+  const [capsOn, setCapsOn] = useState(false);
+  const [passwordError, setPasswordError] = useState('');
+  const [confirmError, setConfirmError] = useState('');
   const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState('');
-  const [error, setError] = useState('');
+  const [formError, setFormError] = useState('');
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setError('');
-    setMessage('');
+  const mismatch = useMemo(
+    () => Boolean(newPassword && confirm && newPassword !== confirm),
+    [newPassword, confirm]
+  );
+  const disabled = !token || !newPassword || !confirm || mismatch || Boolean(passwordError) || Boolean(confirmError) || loading;
+
+  const onCapsCheck = (event) => {
+    setCapsOn(Boolean(event.getModifierState && event.getModifierState('CapsLock')));
+  };
+
+  const validatePassword = (value) => {
+    const message = policyError(value);
+    setPasswordError(message);
+    return message;
+  };
+
+  const validateConfirm = (value, current = newPassword) => {
+    if (!value) {
+      setConfirmError('');
+      return;
+    }
+    if (current && value !== current) {
+      setConfirmError('New password and Confirm password must be the same.');
+      return;
+    }
+    if (policyError(current)) {
+      setConfirmError('Please fix the new password first.');
+      return;
+    }
+    setConfirmError('');
+  };
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    setFormError('');
     if (!token) {
-      setError('Missing set-password token. Verify your invite OTP again.');
+      setFormError('Missing set-password token. Verify your login code again.');
       return;
     }
-    if (newPassword.length < 6) {
-      setError('Password must be at least 6 characters.');
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      setError('Passwords do not match.');
+    const nextPolicyError = validatePassword(newPassword);
+    if (nextPolicyError) return;
+    if (newPassword !== confirm) {
+      setConfirmError('New password and Confirm password must be the same.');
       return;
     }
     setLoading(true);
     try {
-      const res = await api.post('/auth/reset-password', { token, newPassword });
-      setMessage(res.data.message || 'Password set successfully.');
-      setTimeout(() => navigate('/login'), 1800);
+      await api.post('/auth/reset-password', { token, newPassword });
+      navigate('/login');
     } catch (err) {
-      setError(err.response?.data?.message || 'Could not set password.');
+      setFormError(err.response?.data?.message || 'Could not set password.');
     } finally {
       setLoading(false);
     }
   };
 
-  return (
-    <div className="flex min-h-screen flex-col justify-center bg-[#fbf8f3] px-4 py-8 sm:px-6">
-      <div className="mx-auto w-full max-w-md">
-        <h2 className="text-center text-2xl font-black text-slate-900">Set New Password</h2>
-        <p className="mt-2 text-center text-sm text-slate-500">
-          Create your login password. Next time, use this password to sign in.
-        </p>
-      </div>
+  const fieldClass = (invalid) => `h-12 w-full rounded-2xl border bg-white/10 px-4 pl-10 pr-12 text-white shadow-inner placeholder:text-white/70 focus:outline-none ${
+    invalid
+      ? 'border-red-500 focus:border-red-500 focus:ring-1 focus:ring-red-500'
+      : 'border-[#edcf91]/70 focus:border-[#edcf91] focus:ring-1 focus:ring-[#edcf91]'
+  }`;
 
-      <div className="mx-auto mt-8 w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        {message && (
-          <div className="mb-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">
-            <CheckCircle2 className="h-4 w-4 shrink-0" />
-            <span>{message} Redirecting to login…</span>
+  return (
+    <main
+      className="relative flex min-h-screen w-full items-center justify-end overflow-hidden bg-[#1a1916] bg-cover bg-center bg-no-repeat"
+      style={{ backgroundImage: "url('/login-landscape.jpg?v=old')" }}
+    >
+      <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(26,25,22,0.28),rgba(26,25,22,0.45))]" />
+      <div className="relative mr-6 w-[380px] max-w-sm lg:mr-16">
+        <span className="pointer-events-none absolute -left-24 top-10 h-56 w-56 rounded-full bg-[#edcf91]/10 blur-3xl" />
+        <span className="pointer-events-none absolute -right-20 bottom-10 h-48 w-48 rounded-full bg-white/10 blur-3xl" />
+
+        <div className="relative rounded-[28px] bg-white/10 p-7 shadow-xl ring-1 ring-[#edcf91]/60 backdrop-blur-xl sm:p-8">
+          <div className="mb-3 flex justify-center">
+            <NestnnLogo size="lg" />
           </div>
-        )}
-        {error && (
-          <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">{error}</div>
-        )}
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <PasswordInput
-            label="New Password"
-            required
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-            placeholder="At least 6 characters"
-            autoComplete="new-password"
-            showStrength
-          />
-          <PasswordInput
-            label="Confirm Password"
-            required
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
-            placeholder="Re-enter password"
-            autoComplete="new-password"
-            error={confirmPassword && newPassword !== confirmPassword ? 'Passwords do not match.' : ''}
-          />
-          <Button type="submit" loading={loading} className="w-full">
-            Save Password
-          </Button>
-        </form>
-        <div className="mt-6 text-center">
-          <Link to="/login" className="text-xs font-semibold text-brand-600 hover:text-brand-700">
-            Back to login
-          </Link>
+
+          <div className="mb-6 flex flex-col items-center justify-center gap-1 text-center">
+            <h1 className="text-2xl font-bold tracking-tight text-[#edcf91]">Reset Password</h1>
+            <p className="text-sm text-white">Set a new password for your account</p>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {email && (
+              <div className="relative w-full">
+                <Mail className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-white" aria-hidden />
+                <input
+                  type="text"
+                  value={email}
+                  disabled
+                  className="h-12 w-full cursor-not-allowed rounded-2xl border border-[#edcf91]/60 bg-white/10 pl-10 pr-4 text-white shadow-inner"
+                />
+              </div>
+            )}
+
+            <div className="relative w-full">
+              <Lock className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-white" aria-hidden />
+              <input
+                type={showNew ? 'text' : 'password'}
+                placeholder="New password"
+                value={newPassword}
+                onChange={(event) => {
+                  setNewPassword(event.target.value);
+                  validatePassword(event.target.value);
+                  if (confirm) validateConfirm(confirm, event.target.value);
+                }}
+                onKeyUp={onCapsCheck}
+                onBlur={() => validatePassword(newPassword)}
+                autoComplete="new-password"
+                required
+                className={fieldClass(Boolean(passwordError))}
+              />
+              <button
+                type="button"
+                onClick={() => setShowNew((current) => !current)}
+                className="absolute right-3 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center text-white focus:outline-none"
+                aria-label={showNew ? 'Hide password' : 'Show password'}
+              >
+                {showNew ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+              </button>
+            </div>
+            {passwordError && <p className="-mt-2 pl-1 text-xs text-red-300">{passwordError}</p>}
+
+            <div className="relative w-full">
+              <Lock className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-white" aria-hidden />
+              <input
+                type={showConfirm ? 'text' : 'password'}
+                placeholder="Confirm password"
+                value={confirm}
+                onChange={(event) => {
+                  setConfirm(event.target.value);
+                  validateConfirm(event.target.value);
+                }}
+                onKeyUp={onCapsCheck}
+                onBlur={() => validateConfirm(confirm)}
+                autoComplete="new-password"
+                required
+                className={fieldClass(Boolean(confirmError) || mismatch)}
+              />
+              <button
+                type="button"
+                onClick={() => setShowConfirm((current) => !current)}
+                className="absolute right-3 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center text-white focus:outline-none"
+                aria-label={showConfirm ? 'Hide password' : 'Show password'}
+              >
+                {showConfirm ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+              </button>
+            </div>
+            {(confirmError || mismatch) && (
+              <p className="-mt-2 pl-1 text-xs text-red-300">{confirmError || 'Passwords do not match'}</p>
+            )}
+            {capsOn && <p className="text-xs text-amber-200">Caps Lock is on.</p>}
+            {formError && <p className="text-xs text-red-300">{formError}</p>}
+
+            <div className="flex flex-col items-center gap-3 pt-2">
+              <button
+                type="submit"
+                disabled={disabled}
+                className="h-12 w-40 rounded-xl bg-gradient-to-b from-[#6b3a22] to-[#4b2818] font-semibold text-white shadow-lg transition hover:from-[#7d4630] hover:to-[#382015] focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {loading ? 'Updating…' : 'Submit'}
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/login')}
+                className="inline-flex items-center gap-1 text-sm text-white transition-colors hover:text-[#edcf91] focus:outline-none"
+              >
+                <ChevronsLeft className="h-5 w-5 shrink-0" />
+                <span>Back to login</span>
+              </button>
+            </div>
+          </form>
         </div>
       </div>
-    </div>
+    </main>
   );
 };

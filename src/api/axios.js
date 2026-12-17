@@ -25,7 +25,13 @@ const operationKey = (config, status) => {
   return `${status}:${method}:${url}:${config?.toastKey || ''}`;
 };
 
+const isQuietReadDenial = (error) => {
+  const method = String(error?.config?.method || error?.response?.config?.method || 'get').toLowerCase();
+  return method === 'get' && error?.response?.data?.code === 'PERMISSION_DENIED';
+};
+
 export const showApiErrorToast = (error, fallbackMessage) => {
+  if (isQuietReadDenial(error)) return;
   const apiMessage = error?.response?.data?.message;
   const message = typeof apiMessage === 'string' && apiMessage.trim()
     ? apiMessage
@@ -182,6 +188,7 @@ api.interceptors.response.use(
     if (!originalRequest?.skipToast
       && !suppressSessionToast
       && !sessionClosed
+      && !isQuietReadDenial(error)
       && error.code !== 'ERR_CANCELED'
       && error.code !== 'ECONNABORTED') {
       dispatchToast(

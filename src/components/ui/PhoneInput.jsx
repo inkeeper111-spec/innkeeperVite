@@ -17,14 +17,6 @@ const preferredCountries = ['IN', 'US', 'GB', 'CA', 'AU', 'DE', 'FR', 'JP'];
 const PHONE_VALIDATION_MESSAGE = 'Digits only; the full number including country code must be 10 to 15 digits.';
 const DEFAULT_PHONE_COUNTRY = 'IN';
 
-const getNumberPlaceholder = (country) => ({
-  US: '5555555555',
-  CA: '5555555555',
-  IN: '9876543210',
-  GB: '7700900123',
-  AU: '412345678'
-}[country] || '1234567890');
-
 const resolveCountry = (value) => {
   if (!value) return DEFAULT_PHONE_COUNTRY;
   const normalized = value.trim().toLowerCase();

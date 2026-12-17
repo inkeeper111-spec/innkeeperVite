@@ -42,7 +42,11 @@ export const Login = () => {
       if (loginMode === 'invite') {
         const res = await api.post('/auth/verify-invite-otp', { email, otp });
         if (res.data.success) {
-          navigate(`/set-password?token=${encodeURIComponent(res.data.data.setPasswordToken)}`);
+          const params = new URLSearchParams({
+            token: res.data.data.setPasswordToken,
+            email
+          });
+          navigate(`/set-password?${params.toString()}`);
         }
         return;
       }
@@ -100,7 +104,7 @@ export const Login = () => {
         <div className="grid h-full min-h-0 lg:grid-cols-[58%_42%]">
           <div
             className="login-brand-panel relative hidden overflow-hidden bg-cover bg-center lg:block"
-            style={{ backgroundImage: "url('/login-landscape.jpg')" }}
+            style={{ backgroundImage: "url('/login-landscape.jpg?v=old')" }}
           >
             <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(26,25,22,0.42),rgba(26,25,22,0.04)_62%,rgba(26,25,22,0.18))]" />
             <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(12,12,12,0.18),transparent_30%,rgba(12,12,12,0.42))]" />
@@ -132,7 +136,7 @@ export const Login = () => {
 
               <div className="login-mobile-banner relative overflow-hidden shadow-[0_12px_30px_rgba(65,40,25,0.18)] lg:hidden">
                 <img
-                  src="/login-landscape.jpg"
+                  src="/login-landscape.jpg?v=old"
                   alt=""
                   className="h-full w-full object-cover object-center"
                 />
@@ -187,11 +191,11 @@ export const Login = () => {
                   />
                 ) : (
                   <Input
-                    label="Invitation OTP"
+                    label="Login code"
                     required
                     value={otp}
                     onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                    placeholder="6-digit OTP from email"
+                    placeholder="6-digit login code from email"
                     className="rounded-xl border-[#e4d7c7] bg-white tracking-[0.3em]"
                   />
                 )}
@@ -202,14 +206,14 @@ export const Login = () => {
                     onClick={() => setLoginMode((mode) => (mode === 'password' ? 'invite' : 'password'))}
                     className="shrink-0 font-bold text-[#9c6b2c] hover:text-[#704619]"
                   >
-                    {loginMode === 'password' ? 'Have an invite OTP?' : 'Use password instead'}
+                    {loginMode === 'password' ? 'Have a login code?' : 'Use password instead'}
                   </button>
                   {loginMode === 'password' ? (
                     <Link to="/forgot-password" className="shrink-0 font-bold text-[#9c6b2c] hover:text-[#704619]">
                       Forgot password?
                     </Link>
                   ) : (
-                    <span className="text-xs text-slate-400">Check your work email for the OTP</span>
+                    <span className="text-xs text-slate-400">Check your work email for the login code</span>
                   )}
                 </div>
 
